@@ -12,7 +12,7 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
   assert.ok(!result.tags.includes("#thoseeyes"));
 });
 
-test("query combines song name, hashtags, and platform scope", () => {
+test("query combines song name and platform scope without restrictive hashtag expansion", () => {
   const query = buildPlatformQuery("Memory Reboot", "tiktok");
   assert.match(query, /site:tiktok\.com/);
   assert.doesNotMatch(query, /#alightmotionpreset/);
@@ -38,8 +38,8 @@ test("searches partial words while always requiring preset hashtags", () => {
   assert.match(queries[0], /"Those Eyes"/);
   assert.match(queries[1], /"those" OR "eyes"/);
   assert.match(queries[1], /site:tiktok\.com/);
-  assert.match(queries[0], /#alightmotionpreset/);
-  assert.match(queries[1], /#presetalightmotion/);
+  assert.doesNotMatch(queries[0], /#alightmotionpreset/);
+  assert.doesNotMatch(queries[1], /#presetalightmotion/);
   assert.doesNotMatch(queries.join(" "), /#thoseeyes/);
   assert.equal(buildPlatformQueries("those", "youtube").length, 2);
 });
@@ -60,6 +60,6 @@ test("RSS discovery keeps candidates even before preset verification", () => {
     <item><title>Those Eyes edit biasa</title><link>https://www.tiktok.com/@edit/video/456</link><description>#fyp #viral</description></item>
   </channel></rss>`;
   const results = parseBingRss(xml, "tiktok");
-  assert.equal(results.length, 1);
-  assert.match(results[0].url, /123$/);
+  assert.equal(results.length, 2);
+  assert.ok(results.some((item) => /123$/.test(item.url)));\n  assert.ok(results.some((item) => /456$/.test(item.url)));
 });

@@ -13,8 +13,8 @@ type Discovery = {
   presetLinks: Array<{ url: string; type?: string; title?: string; password?: string; size?: string; ratio?: string; sourceUrl?: string; platform?: string }>;
   channelLinks: Array<{ url: string; label: string; sourceUrl: string; platform: string }>;
   otherLinks: Array<{ url: string; label: string; sourceUrl: string; platform: string }>;
-  warnings: string[];
-  counts: { sources: number; videos: number; presets: number; comments: number; replies: number; channels: number };
+  warnings: string[];\n  scan?: { candidates: number; attempted: number; failed: number; failures: Array<{ url: string; platform: string; error: string }> };
+  counts: { sources: number; candidates?: number; scanned?: number; scanFailed?: number; videos: number; presets: number; comments: number; replies: number; channels: number };
 };
 const compact = (value?: number) => new Intl.NumberFormat('id-ID', { notation: 'compact' }).format(value || 0);
 export default function AmSongDiscovery() {
