@@ -57,7 +57,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {navigation.map((group) => (
           <div className="ss-sidebar__group" key={group.label}>
             <p className="ss-sidebar__label">{group.label}</p>
-            {group.links.map(({ label, href, icon: Icon }, index) => {
+            {group.links.map(({ label, href, icon: Icon }) => {
               const active = activePath(pathname, href);
               return (
                 <Link className="ss-sidebar__link" key={href} to={href} aria-current={active ? 'page' : undefined}>
