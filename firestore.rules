@@ -16,7 +16,11 @@ service cloud.firestore {
     function canEditScriptWithoutModeration() {
       return ownsScript()
         && request.resource.data.ownerId == resource.data.ownerId
-        && request.resource.data.status == resource.data.status;
+        && (
+          ('status' in resource.data
+            && request.resource.data.status == resource.data.status)
+          || (!('status' in resource.data) && !('status' in request.resource.data))
+        );
     }
 
     match /users/{uid} {
@@ -33,8 +37,12 @@ service cloud.firestore {
         || (
           signedIn()
           && request.auth.uid == uid
-          && request.resource.data.uid == resource.data.uid
-          && request.resource.data.role == resource.data.role
+          && request.resource.data.uid == uid
+          && (!('uid' in resource.data) || request.resource.data.uid == resource.data.uid)
+          && (
+            ('role' in resource.data && request.resource.data.role == resource.data.role)
+            || (!('role' in resource.data) && !('role' in request.resource.data))
+          )
         );
 
       allow delete: if isAdmin();
