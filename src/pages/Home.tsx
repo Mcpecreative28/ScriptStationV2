@@ -387,8 +387,8 @@ export default function Home() {
   const totalResources =
     siteStats?.totalResources ?? resources.length;
 
-  const totalViews = siteStats?.totalViews ?? 0;
-  const totalDownloads = siteStats?.totalDownloads ?? 0;
+  const totalViews = siteStats?.totalViews;
+  const totalDownloads = siteStats?.totalDownloads;
 
   const trendingResources = [...resources]
     .sort((a, b) => getPopularity(b) - getPopularity(a))
@@ -560,7 +560,7 @@ export default function Home() {
               value={
                 statsLoading
                   ? '...'
-                  : formatNumber(siteStats?.totalUsers ?? 0)
+                  : siteStats ? formatNumber(siteStats.totalUsers) : '—'
               }
               label="Total Users"
             />
@@ -570,7 +570,7 @@ export default function Home() {
               value={
                 statsLoading
                   ? '...'
-                  : formatNumber(totalViews)
+                  : totalViews === undefined ? '—' : formatNumber(totalViews)
               }
               label="Total Views"
             />
@@ -580,7 +580,7 @@ export default function Home() {
               value={
                 statsLoading
                   ? '...'
-                  : formatNumber(totalDownloads)
+                  : totalDownloads === undefined ? '—' : formatNumber(totalDownloads)
               }
               label="Total Downloads"
             />
