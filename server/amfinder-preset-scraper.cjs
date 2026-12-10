@@ -1376,6 +1376,24 @@ async function scrapeInstagram(url) {
     } catch {}
   }
 
+  if (!mediaFound || igComments === 0) {
+    try {
+      const metaEmbed = await fetchMetaOembed(canonicalUrl, "instagram");
+      if (metaEmbed?.html) {
+        addIgText(decodePublicHtml(metaEmbed.html), "description", true, true);
+        for (const foundUrl of normalizeFoundUrls(metaEmbed.html)) {
+          if (PRESET_5MB_REGEX.test(foundUrl) || PRESET_XML_REGEX.test(foundUrl) || SHORTLINK_REGEX.test(foundUrl)) {
+            addIgText(foundUrl, "description", true, true);
+          }
+        }
+        mediaFound = true;
+        stages.push({ stage: "meta-oembed", status: "done", detail: "Instagram Meta oEmbed publik berhasil diperiksa tanpa token." });
+      }
+    } catch (error) {
+      stages.push({ stage: "meta-oembed", status: "partial", detail: error instanceof Error ? error.message : "Meta oEmbed tidak tersedia." });
+    }
+  }
+
   stages.push({
     stage: "comments",
     status: igComments > 0 ? "done" : "partial",
