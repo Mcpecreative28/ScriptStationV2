@@ -9,7 +9,7 @@ export default function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="noise relative flex min-h-screen flex-col overflow-clip bg-[#09090b] text-zinc-100">
+    <div className="ss-shell noise relative flex min-h-screen flex-col overflow-clip bg-[#09090b] text-zinc-100">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10"
