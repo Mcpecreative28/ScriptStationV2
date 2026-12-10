@@ -416,23 +416,23 @@ export default function Home() {
   return (
     <Shell>
       <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
-        <section className="ss-home-hero relative isolate overflow-hidden rounded-[1.75rem] border border-white/[0.09] bg-[#0b0e14] shadow-[0_28px_90px_rgba(0,0,0,.25)]">
+        <section className="ss-home-hero relative isolate overflow-hidden rounded-[1.75rem] border border-white/[0.09] bg-[#0d1711] shadow-[0_28px_90px_rgba(0,0,0,.25)]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div className="absolute right-[-8rem] top-[-10rem] h-[26rem] w-[26rem] rounded-full border border-indigo-300/[0.08]" />
-            <div className="absolute right-[-4rem] top-[-6rem] h-[18rem] w-[18rem] rounded-full border border-indigo-300/[0.08]" />
+            <div className="absolute right-[-8rem] top-[-10rem] h-[26rem] w-[26rem] rounded-full border border-[#c9e18a]/[0.08]" />
+            <div className="absolute right-[-4rem] top-[-6rem] h-[18rem] w-[18rem] rounded-full border border-[#c9e18a]/[0.08]" />
             <div className="absolute inset-y-0 left-[58%] hidden w-px bg-gradient-to-b from-transparent via-white/[0.09] to-transparent lg:block" />
           </div>
           <div className="relative grid lg:grid-cols-[1.12fr_.88fr]">
             <div className="flex min-w-0 flex-col justify-between p-6 sm:p-9 lg:min-h-[440px] lg:p-12">
               <div>
-                <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.2em] text-indigo-200/80">
-                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-300" />
-                  ScriptStation / Community Hub
+                <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.2em] text-[#d8eba9]/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#c9e18a]" />
+                  ScriptStation / Developer workspace
                 </div>
                 <h1 className="mt-8 max-w-[12ch] text-[clamp(2.8rem,7vw,5.8rem)] font-semibold leading-[.94] tracking-[-.075em] text-white">
                   Temukan.
                   <span className="block text-zinc-500">Gunakan.</span>
-                  <span className="block text-indigo-200">Bagikan.</span>
+                  <span className="block text-[#d8eba9]">Bagikan.</span>
                 </h1>
                 <p className="mt-7 max-w-xl text-sm leading-7 text-zinc-400 sm:text-base">
                   Kumpulan script, snippet, tools, dan ruang komunitas yang dibangun bersama developer.
@@ -467,8 +467,13 @@ export default function Home() {
                   <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
                 </Link>
                 <Link to="/downloader" className="group flex items-center gap-4 py-4 transition hover:pl-2">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-indigo-300/15 bg-indigo-300/[0.07] text-indigo-200"><Download size={18} /></span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#c9e18a]/15 bg-[#c9e18a]/[0.07] text-[#d8eba9]"><Download size={18} /></span>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-zinc-100">Downloader</span><span className="mt-1 block text-xs text-zinc-500">Media dari layanan yang didukung</span></span>
+                  <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+                <Link to="/amfinder" className="group flex items-center gap-4 py-4 transition hover:pl-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#c9e18a]/15 bg-[#c9e18a]/[0.07] text-[#d8eba9]"><ScanSearch size={18} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-zinc-100">AM Finder</span><span className="mt-1 block text-xs text-zinc-500">Telusuri preset dari sumber sosial publik</span></span>
                   <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
                 </Link>
                 <Link to="/rooms" className="group flex items-center gap-4 py-4 transition hover:pl-2">
@@ -670,11 +675,11 @@ export default function Home() {
 
           <Link
             to="/marketplace"
-            className="glass group relative overflow-hidden rounded-3xl border border-white/[0.07] p-6 transition duration-300 hover:-translate-y-1 hover:border-indigo-300/25 hover:bg-white/[0.025] sm:p-7 motion-reduce:transform-none motion-reduce:transition-none"
+            className="glass group relative overflow-hidden rounded-3xl border border-white/[0.07] p-6 transition duration-300 hover:-translate-y-1 hover:border-[#c9e18a]/25 hover:bg-white/[0.025] sm:p-7 motion-reduce:transform-none motion-reduce:transition-none"
           >
-            <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-indigo-300/[0.06] blur-3xl transition duration-500 group-hover:bg-indigo-300/[0.11]" />
+            <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#c9e18a]/[0.06] blur-3xl transition duration-500 group-hover:bg-[#c9e18a]/[0.11]" />
 
-            <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-300/10 bg-indigo-300/[0.07] text-indigo-200 transition duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none">
+            <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl border border-[#c9e18a]/10 bg-[#c9e18a]/[0.07] text-[#d8eba9] transition duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none">
               <Store size={22} />
             </div>
 
@@ -687,7 +692,7 @@ export default function Home() {
               komunitas.
             </p>
 
-            <span className="relative mt-5 inline-flex items-center gap-2 text-sm font-medium text-indigo-200 transition duration-300 group-hover:gap-3">
+            <span className="relative mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#d8eba9] transition duration-300 group-hover:gap-3">
               Jelajahi Marketplace
               <ArrowRight size={15} />
             </span>

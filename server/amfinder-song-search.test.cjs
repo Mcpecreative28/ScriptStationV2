@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, classifyLink } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, classifyLink } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -139,4 +139,25 @@ test("ranks candidates by song match and preset context instead of platform alon
   const irrelevant = { title: "Official Music Video - Memory Reboot", description: "Full song", platformId: "youtube" };
   assert.ok(scoreCandidateRelevance(relevant, "Memory Reboot", "youtube") > scoreCandidateRelevance(irrelevant, "Memory Reboot", "youtube"));
   assert.equal(rankCandidates([irrelevant, relevant], "Memory Reboot", "youtube")[0], relevant);
+});
+
+
+test("registers broad social discovery sources with honest capability levels", () => {
+  for (const platform of ["tiktok", "youtube", "instagram", "facebook", "x", "threads", "capcut", "reddit", "telegram", "pinterest", "bluesky", "mastodon", "linkedin", "snapchat", "kwai", "twitch", "vimeo"]) {
+    assert.ok(PLATFORM_HOSTS[platform], platform + " must be registered");
+    assert.ok(PLATFORM_CAPABILITIES[platform], platform + " must describe its capabilities");
+  }
+  assert.equal(PLATFORM_CAPABILITIES.bluesky.level, "deep");
+  assert.equal(PLATFORM_CAPABILITIES.facebook.level, "partial");
+});
+
+test("platform URL allowlist parser accepts the added social platforms", () => {
+  for (const [platform, url] of [
+    ["reddit", "https://www.reddit.com/r/alightmotion/comments/abc123/post"],
+    ["telegram", "https://t.me/public_channel/12"],
+    ["bluesky", "https://bsky.app/profile/editor.bsky.social/post/abc123"],
+    ["pinterest", "https://www.pinterest.com/pin/123456/"],
+  ]) {
+    assert.equal(PLATFORM_HOSTS[platform].some((domain) => new URL(url).hostname.endsWith(domain)), true);
+  }
 });

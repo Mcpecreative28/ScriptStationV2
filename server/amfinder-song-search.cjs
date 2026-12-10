@@ -6,10 +6,42 @@ const PLATFORM_HOSTS = {
   x: ["x.com", "twitter.com"],
   threads: ["threads.net", "threads.com"],
   capcut: ["capcut.com"],
+  reddit: ["reddit.com", "redd.it"],
+  telegram: ["t.me", "telegram.me"],
+  pinterest: ["pinterest.com", "pin.it"],
+  bluesky: ["bsky.app"],
+  mastodon: ["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "fosstodon.org", "mas.to", "infosec.exchange", "techhub.social", "hachyderm.io", "social.vivaldi.net", "mastodon.art"],
+  linkedin: ["linkedin.com"],
+  snapchat: ["snapchat.com"],
+  kwai: ["kwai.com", "kwai-video.com"],
+  twitch: ["twitch.tv"],
+  vimeo: ["vimeo.com"],
 };
 const PLATFORM_LABELS = {
   tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram",
   facebook: "Facebook", x: "X", threads: "Threads", capcut: "CapCut",
+  reddit: "Reddit", telegram: "Telegram", pinterest: "Pinterest",
+  bluesky: "Bluesky", mastodon: "Mastodon", linkedin: "LinkedIn",
+  snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
+};
+const PLATFORM_CAPABILITIES = {
+  tiktok: { search: "direct + web index", scan: "metadata + komentar publik (best effort)", level: "deep" },
+  youtube: { search: "direct + web index", scan: "metadata + komentar publik", level: "deep" },
+  instagram: { search: "web index", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
+  facebook: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
+  x: { search: "web index", scan: "public post metadata provider; replies unavailable", level: "partial" },
+  threads: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
+  capcut: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  reddit: { search: "web index", scan: "post + komentar publik bila tersedia", level: "partial" },
+  telegram: { search: "web index", scan: "preview channel publik", level: "partial" },
+  pinterest: { search: "web index", scan: "metadata pin publik", level: "metadata" },
+  bluesky: { search: "AT Protocol + web index", scan: "post + thread publik", level: "deep" },
+  mastodon: { search: "web index", scan: "public status + conversation thread API", level: "deep" },
+  linkedin: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  snapchat: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  kwai: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  twitch: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  vimeo: { search: "web index", scan: "Vimeo oEmbed metadata", level: "metadata" },
 };
 
 function decodeEntities(value) {
@@ -194,7 +226,7 @@ async function searchTikTokVideos(query) {
       "Sec-Fetch-Site": "same-origin",
     },
     redirect: "follow",
-    signal: AbortSignal.timeout(8500),
+    signal: AbortSignal.timeout(6500),
   });
   if (!response.ok) throw new Error("TikTok public search HTTP " + response.status);
   const html = await response.text();
@@ -203,8 +235,35 @@ async function searchTikTokVideos(query) {
   return videos.slice(0, 20);
 }
 
+async function searchBlueskyPosts(query) {
+  const endpoint = "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=" + encodeURIComponent(query) + "&limit=25";
+  const response = await fetch(endpoint, {
+    headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://bsky.app/" },
+    signal: AbortSignal.timeout(6500),
+  });
+  if (!response.ok) throw new Error("Bluesky public search HTTP " + response.status);
+  const payload = await response.json();
+  return (payload.posts || []).map((post) => {
+    const uri = String(post.uri || "");
+    const rkey = uri.split("/").at(-1) || "";
+    const handle = post.author?.handle || "";
+    const text = post.record?.text || "";
+    return {
+      title: text.slice(0, 240) || query,
+      description: text.slice(0, 900),
+      url: handle && rkey ? "https://bsky.app/profile/" + encodeURIComponent(handle) + "/post/" + rkey : "",
+      platform: "Bluesky",
+      platformId: "bluesky",
+      author: handle ? "@" + handle : "",
+      discoverySource: "Bluesky AT Protocol public search",
+    };
+  }).filter((item) => item.url);
+}
+
 async function searchBingCandidates(song, platform) {
-  const queries = [...new Set([...buildPlatformQueries(song, platform), ...buildDiscoveryQueries(song, platform)])];
+  const baseQueries = buildPlatformQueries(song, platform);
+  const discoveryQueries = buildDiscoveryQueries(song, platform);
+  const queries = [...new Set([discoveryQueries[0], baseQueries[1]])].filter(Boolean).slice(0, 2);
   const results = await Promise.allSettled(queries.map(async (query) => {
     const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
     const response = await fetch(url, {
@@ -214,7 +273,7 @@ async function searchBingCandidates(song, platform) {
         Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
         Referer: "https://www.bing.com/",
       },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5500),
     });
     if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
     return parseBingRss(await response.text(), platform);
@@ -227,9 +286,13 @@ async function searchBingCandidates(song, platform) {
 }
 
 async function discoverPlatformCandidates(song, platform) {
-  if (platform !== "youtube" && platform !== "tiktok") return searchBingCandidates(song, platform);
-  const queries = buildDiscoveryQueries(song, platform).slice(0, platform === "tiktok" ? 3 : 4);
-  const directSearches = queries.map((query) => (platform === "youtube" ? searchYouTubeVideos(query) : searchTikTokVideos(query)));
+  const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
+  const queries = buildDiscoveryQueries(song, platform).slice(0, 2);
+  const directSearch = platform === "youtube" ? searchYouTubeVideos
+    : platform === "tiktok" ? searchTikTokVideos
+    : platform === "bluesky" ? searchBlueskyPosts
+    : null;
+  const directSearches = directEnabled && directSearch ? queries.map((query) => directSearch(query)) : [];
   const [direct, indexed] = await Promise.all([
     Promise.allSettled(directSearches),
     searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
@@ -238,12 +301,12 @@ async function discoverPlatformCandidates(song, platform) {
     ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
     ...(indexed.status === "fulfilled" ? indexed.value : []),
   ];
-  if (!results.length) {
+  if (!results.length && direct.every((item) => item.status === "rejected") && indexed.status === "rejected") {
     const errors = [...direct, indexed].filter((item) => item.status === "rejected")
       .map((item) => item.reason?.message || "Discovery gagal");
     throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
   }
-  const unique = [...new Map(results.map((item) => [item.url, item])).values()];
+  const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
   return rankCandidates(unique, song, platform);
 }
 
@@ -394,23 +457,42 @@ async function searchSongPresets(song, platforms, scanVideo) {
     .filter((platform) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, platform)))];
   if (!selected.length) throw new Error("Pilih setidaknya satu platform.");
   const { tags } = buildSongHashtags(song);
-  const settled = await Promise.allSettled(selected.map((platform) => discoverPlatformCandidates(song, platform)));
+  const settled = await mapConcurrent(selected, 4, async (platform) => {
+    try {
+      return { platform, status: "fulfilled", value: await discoverPlatformCandidates(song, platform) };
+    } catch (reason) {
+      return { platform, status: "rejected", reason };
+    }
+  });
   const sources = [], warnings = [], failed = [];
-  settled.forEach((entry, index) => {
+  settled.forEach((entry) => {
     if (entry.status === "fulfilled") sources.push(...entry.value);
-    else { failed.push(selected[index]); warnings.push(PLATFORM_LABELS[selected[index]] + ": indeks publik tidak merespons."); }
+    else {
+      failed.push(entry.platform);
+      warnings.push(PLATFORM_LABELS[entry.platform] + ": indeks publik tidak merespons.");
+    }
   });
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()]
     .sort((a, b) => scoreCandidateRelevance(b, song, b.platformId) - scoreCandidateRelevance(a, song, a.platformId))
     .slice(0, 40);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
-  const eligibleSources = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId));
-  const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 4);
-  const tiktokCandidates = eligibleSources.filter((source) => source.platformId === "tiktok").slice(0, 8);
-  const otherCandidates = eligibleSources.filter((source) => !["youtube", "tiktok"].includes(source.platformId));
-  const scanCandidates = [...tiktokCandidates, ...youtubeCandidates, ...otherCandidates].slice(0, 12);
-  const scans = await mapConcurrent(scanCandidates, 3, async (source) => {
+  const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
+  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "telegram", "mastodon", "x", "facebook", "threads", "reddit", "pinterest", "capcut", "linkedin", "kwai", "snapchat", "twitch", "vimeo"];
+  const candidatesByPlatform = new Map(scanPriority.map((platform) => [
+    platform,
+    eligibleSources.filter((source) => source.platformId === platform),
+  ]));
+  const scanCandidates = [];
+  const maxPerPlatform = Math.max(1, ...[...candidatesByPlatform.values()].map((items) => items.length));
+  for (let rank = 0; rank < maxPerPlatform; rank++) {
+    for (const platform of scanPriority) {
+      const candidate = candidatesByPlatform.get(platform)?.[rank];
+      if (candidate) scanCandidates.push(candidate);
+    }
+  }
+  const selectedScanCandidates = scanCandidates.slice(0, 10);
+  const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
     return { source, result: response.result };
@@ -465,15 +547,27 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const channelLinks = [...linkMap.values()].filter((link) => link.label === "WhatsApp");
   return {
     song: String(song).trim(), hashtags: tags, queried: selected.map((platform) => PLATFORM_LABELS[platform]),
-    sources: uniqueSources, videos: videoReports, scan: { candidates: scanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
+    platformCapabilities: selected.map((platform) => {
+      const hasCandidate = sources.some((source) => source.platformId === platform);
+      const wasScanned = selectedScanCandidates.some((source) => source.platformId === platform);
+      const scanFailed = scanFailures.some((failure) => failure.platform === PLATFORM_LABELS[platform]);
+      return {
+        id: platform,
+        label: PLATFORM_LABELS[platform],
+        ...PLATFORM_CAPABILITIES[platform],
+        searchStatus: failed.includes(platform) ? "unavailable" : hasCandidate ? "results" : "no-results",
+        scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
+      };
+    }),
+    sources: uniqueSources, videos: videoReports, scan: { candidates: selectedScanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
     channelLinks, otherLinks: [...linkMap.values()].filter((link) => link.label !== "WhatsApp"),
     warnings: [...warnings, "Hasil berasal dari indeks web publik dan video publik yang berhasil dipindai. Bio/komentar yang tidak diindeks atau dibatasi platform tidak dijamin muncul."],
     counts: {
-      sources: uniqueSources.length, candidates: scanCandidates.length, scanned: scans.length - scanFailures.length, scanFailed: scanFailures.length, videos: videoReports.length, presets: presetMap.size,
+      sources: uniqueSources.length, candidates: selectedScanCandidates.length, scanned: scans.length - scanFailures.length, scanFailed: scanFailures.length, videos: videoReports.length, presets: presetMap.size,
       comments: videoReports.reduce((sum, video) => sum + video.comments, 0),
       replies: videoReports.reduce((sum, video) => sum + video.replies, 0),
       channels: channelLinks.length,
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, discoverPlatformCandidates, classifyLink, searchSongPresets };

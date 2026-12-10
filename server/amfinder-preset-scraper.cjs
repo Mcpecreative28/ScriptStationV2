@@ -187,19 +187,30 @@ async function resolveUrlAndExtract(rawUrl, maxDepth = 2) {
   };
 }
 
+const MASTODON_HOSTS = new Set(["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "fosstodon.org", "mas.to", "infosec.exchange", "techhub.social", "hachyderm.io", "social.vivaldi.net", "mastodon.art"]);
+
 function detectPlatform(url) {
   const u = String(url || "").toLowerCase();
   if (/tiktok\.com/i.test(u) || /^\d{10,}$/.test(u)) return "tiktok";
   if (/youtu\.be|youtube\.com/i.test(u)) return "youtube";
   if (/instagram\.com|instagr\.am|ig\.me/i.test(u)) return "instagram";
   if (/facebook\.com|fb\.watch|fb\.com/i.test(u)) return "facebook";
-  if (/twitter\.com|x\.com/i.test(u)) return "twitter";
+  if (/twitter\.com|x\.com/i.test(u)) return "x";
   if (/threads\.(net|com)/i.test(u)) return "threads";
   if (/capcut\.com/i.test(u)) return "capcut";
+  if (/reddit\.com|redd\.it/i.test(u)) return "reddit";
+  if (/t\.me|telegram\.me/i.test(u)) return "telegram";
+  if (/pinterest\.com|pin\.it/i.test(u)) return "pinterest";
+  if (/bsky\.app/i.test(u)) return "bluesky";
+  try { if (MASTODON_HOSTS.has(new URL(u).hostname.replace("www.", ""))) return "mastodon"; } catch {}
+  if (/linkedin\.com/i.test(u)) return "linkedin";
+  if (/snapchat\.com/i.test(u)) return "snapchat";
+  if (/kwai\.com|kwai-video\.com/i.test(u)) return "kwai";
+  if (/twitch\.tv/i.test(u)) return "twitch";
+  if (/vimeo\.com/i.test(u)) return "vimeo";
   if (PRESET_5MB_REGEX.test(u) || PRESET_XML_REGEX.test(u) || SHORTLINK_REGEX.test(u)) return "direct";
   return "general";
 }
-
 function extractYouTubeId(urlOrId) {
   const str = (urlOrId || "").trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
@@ -1367,6 +1378,24 @@ async function scrapeInstagram(url) {
     } catch {}
   }
 
+  if (!mediaFound || igComments === 0) {
+    try {
+      const metaEmbed = await fetchMetaOembed(canonicalUrl, "instagram");
+      if (metaEmbed?.html) {
+        addIgText(decodePublicHtml(metaEmbed.html), "description", true, true);
+        for (const foundUrl of normalizeFoundUrls(metaEmbed.html)) {
+          if (PRESET_5MB_REGEX.test(foundUrl) || PRESET_XML_REGEX.test(foundUrl) || SHORTLINK_REGEX.test(foundUrl)) {
+            addIgText(foundUrl, "description", true, true);
+          }
+        }
+        mediaFound = true;
+        stages.push({ stage: "meta-oembed", status: "done", detail: "Instagram Meta oEmbed publik berhasil diperiksa tanpa token." });
+      }
+    } catch (error) {
+      stages.push({ stage: "meta-oembed", status: "partial", detail: error instanceof Error ? error.message : "Meta oEmbed tidak tersedia." });
+    }
+  }
+
   stages.push({
     stage: "comments",
     status: igComments > 0 ? "done" : "partial",
@@ -1432,6 +1461,351 @@ async function scrapeInstagram(url) {
   };
 }
 
+function decodePublicHtml(value) {
+  return String(value || "")
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function readPublicMeta(html, key, attribute = "property") {
+  const patterns = [
+    new RegExp('<meta[^>]+\\b' + attribute + '="' + key + '"[^>]+\\bcontent="([^"]*)"[^>]*>', "i"),
+    new RegExp('<meta[^>]+\\bcontent="([^"]*)"[^>]+\\b' + attribute + '="' + key + '"[^>]*>', "i"),
+  ];
+  for (const pattern of patterns) {
+    const match = String(html || "").match(pattern);
+    if (match?.[1]) return decodePublicHtml(match[1]);
+  }
+  return "";
+}
+
+async function fetchPublicPage(url) {
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; ScriptStationV2/2.3; +https://github.com/Mcpecreative28/ScriptStationV2)",
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+      Referer: new URL(url).origin + "/",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(4500),
+  });
+  if (!response.ok) throw new Error("Halaman publik menolak permintaan (HTTP " + response.status + ").");
+  const html = await response.text();
+  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = readPublicMeta(html, "og:title") || decodePublicHtml(titleTag?.[1] || "");
+  const description = readPublicMeta(html, "og:description")
+    || readPublicMeta(html, "description", "name")
+    || readPublicMeta(html, "twitter:description", "name");
+  const cover = readPublicMeta(html, "og:image");
+  const text = decodePublicHtml(html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+  ).slice(0, 12000);
+  return { html, title, description, cover, text };
+}
+
+async function fetchMetaOembed(url, platform) {
+  const endpointByPlatform = {
+    instagram: "instagram_oembed",
+    threads: "threads_oembed",
+    facebook: /video|watch|reel/i.test(url) ? "oembed_video" : "oembed_post",
+  };
+  const endpointName = endpointByPlatform[platform];
+  if (!endpointName) return null;
+  const endpoint = new URL("https://graph.facebook.com/v27.0/" + endpointName);
+  endpoint.searchParams.set("url", url);
+  endpoint.searchParams.set("omitscript", "true");
+  const response = await fetch(endpoint, {
+    headers: { Accept: "application/json", "User-Agent": "ScriptStationV2/2.3" },
+    signal: AbortSignal.timeout(4200),
+  });
+  if (!response.ok) throw new Error("Meta oEmbed HTTP " + response.status);
+  const payload = await safeReadJson(response);
+  if (!payload?.html && !payload?.title) throw new Error("Meta oEmbed tidak mengembalikan embed publik.");
+  return payload;
+}
+
+async function scrapePublicMetadata(url, platform) {
+  const startTime = Date.now();
+  const [pageResult, embedResult] = await Promise.allSettled([
+    fetchPublicPage(url),
+    fetchMetaOembed(url, platform),
+  ]);
+  const page = pageResult.status === "fulfilled" ? pageResult.value : { html: "", title: "", description: "", cover: "", text: "" };
+  const embed = embedResult.status === "fulfilled" ? embedResult.value : null;
+  const embedHtml = String(embed?.html || "");
+  const combinedHtml = [page.html, embedHtml].filter(Boolean).join("\n");
+  const title = page.title || String(embed?.title || "");
+  const description = page.description || String(embed?.description || "");
+  const text = [page.text, decodePublicHtml(embedHtml)].filter(Boolean).join(" ").slice(0, 18000);
+  if (!combinedHtml && !title && !description) {
+    const errors = [pageResult, embedResult].filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Akses publik gagal");
+    throw new Error(errors.join(" | ") || "Metadata publik tidak tersedia.");
+  }
+  const scanItems = [];
+  if (title) scanItems.push({ text: title, pinned: true, byAuthor: true, sourceType: "title" });
+  if (description) scanItems.push({ text: description, pinned: true, byAuthor: true, sourceType: "description" });
+  if (text) scanItems.push({ text, pinned: false, byAuthor: false, sourceType: embedHtml ? "public-embed-and-page" : "public-page-text" });
+  if (combinedHtml) scanItems.push({ text: combinedHtml.slice(0, 160000), pinned: false, byAuthor: false, sourceType: embedHtml ? "public-embed-html" : "public-page-html" });
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, startTime + 7000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const found = presetLinks.length > 0;
+  const stages = [
+    { stage: "metadata", status: title || description || embedHtml ? "done" : "partial", detail: embedHtml ? "Metadata halaman dan Meta oEmbed publik berhasil dibaca." : "Metadata halaman publik berhasil dibaca." },
+    { stage: "comments", status: "partial", detail: "Endpoint metadata publik tidak menyediakan daftar komentar; komentar tidak dihitung sebagai sudah diperiksa." },
+    { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+  ];
+  return {
+    status: true,
+    code: 200,
+    creator: "Kyno",
+    result: {
+      found,
+      totalPresets: presetLinks.length,
+      platform,
+      author: "",
+      videoUrl: url,
+      video: { url, title: title || description || "Halaman publik " + platform, cover: page.cover || undefined },
+      scan: { comments: 0, replies: 0, incomplete: true, stages },
+      presetLinks,
+      presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari metadata atau embed publik." : "Metadata publik berhasil diperiksa; daftar komentar tidak tersedia melalui jalur ini.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+async function scrapeX(url) {
+  const match = String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/i);
+  if (!match) return await scrapePublicMetadata(url, "x");
+  try {
+    const response = await fetch("https://api.vxtwitter.com/Twitter/" + match[1], {
+      headers: { Accept: "application/json", "User-Agent": "ScriptStationV2/2.3" },
+      signal: AbortSignal.timeout(4200),
+    });
+    if (!response.ok) throw new Error("X public metadata HTTP " + response.status);
+    const payload = await safeReadJson(response);
+    const text = String(payload.text || payload.full_text || payload.description || "");
+    if (!text) throw new Error("X metadata provider tidak mengembalikan isi post.");
+    const scanItems = [{ text, pinned: true, byAuthor: true, sourceType: "post" }];
+    const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6000);
+    const presetHashtags = findPresetHashtags(scanItems);
+    const author = payload.user_name || payload.user_screen_name || payload.screen_name || "";
+    const found = presetLinks.length > 0;
+    return {
+      status: true, code: 200, creator: "Kyno",
+      result: {
+        found, totalPresets: presetLinks.length, platform: "x",
+        author: author ? "@" + String(author).replace(/^@/, "") : "",
+        videoUrl: payload.tweetURL || url,
+        video: { url: payload.tweetURL || url, title: text, cover: payload.media_extended?.[0]?.thumbnail_url || undefined, stats: { likes: payload.likes || 0, comments: payload.replies || 0, shares: payload.retweets || 0 } },
+        scan: { comments: 0, replies: 0, incomplete: true, stages: [
+          { stage: "metadata", status: "done", detail: "Metadata post publik X dibaca melalui provider embed pihak ketiga." },
+          { stage: "comments", status: "partial", detail: "Thread komentar X tidak tersedia melalui provider metadata ini." },
+          { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+        ]},
+        presetLinks, presetHashtags, evidenceSources: presetHashtags.length ? ["post"] : [],
+        message: found ? "Preset ditemukan dari post publik X." : "Metadata post publik X diperiksa; belum ditemukan tautan preset.",
+        otherLinks: otherLinks.length ? otherLinks : undefined,
+      },
+    };
+  } catch {
+    return await scrapePublicMetadata(url, "x");
+  }
+}
+
+async function scrapeMastodon(url) {
+  const parsed = new URL(url);
+  const match = parsed.pathname.match(/\/@[^/]+\/(\d+)/);
+  if (!match || !MASTODON_HOSTS.has(parsed.hostname.replace(/^www\./, ""))) {
+    return await scrapePublicMetadata(url, "mastodon");
+  }
+  const statusId = match[1];
+  const base = parsed.origin + "/api/v1/statuses/" + encodeURIComponent(statusId);
+  const [statusResult, contextResult] = await Promise.allSettled([
+    fetch(base, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) }).then(async (response) => {
+      if (!response.ok) throw new Error("Mastodon status HTTP " + response.status);
+      return safeReadJson(response);
+    }),
+    fetch(base + "/context", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) }).then(async (response) => {
+      if (!response.ok) throw new Error("Mastodon context HTTP " + response.status);
+      return safeReadJson(response);
+    }),
+  ]);
+  if (statusResult.status !== "fulfilled") throw statusResult.reason || new Error("Status Mastodon publik tidak tersedia.");
+  const status = statusResult.value;
+  const context = contextResult.status === "fulfilled" ? contextResult.value : { descendants: [] };
+  const scanItems = [];
+  const rootText = decodePublicHtml(status.content || "");
+  if (rootText) scanItems.push({ text: rootText, pinned: true, byAuthor: true, sourceType: "post" });
+  let comments = 0;
+  let replies = 0;
+  for (const item of context.descendants || []) {
+    const text = decodePublicHtml(item.content || "");
+    if (!text) continue;
+    scanItems.push({ text, pinned: false, byAuthor: false, sourceType: "reply" });
+    if (String(item.in_reply_to_id || "") === String(status.id)) comments++; else replies++;
+  }
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6500);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const author = status.account?.acct || status.account?.username || "";
+  const found = presetLinks.length > 0;
+  return {
+    status: true, code: 200, creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "mastodon",
+      author: author ? "@" + author : "", videoUrl: status.url || url,
+      video: { url: status.url || url, title: rootText || "Mastodon public status", stats: { likes: status.favourites_count || 0, shares: status.reblogs_count || 0, comments: status.replies_count || comments + replies } },
+      scan: { comments, replies, incomplete: contextResult.status !== "fulfilled", stages: [
+        { stage: "metadata", status: "done", detail: "Status publik Mastodon dibaca dari REST API instance." },
+        { stage: "comments", status: contextResult.status === "fulfilled" ? "done" : "partial", detail: contextResult.status === "fulfilled" ? comments + " komentar dan " + replies + " balasan publik diperiksa." : "Instance tidak membuka konteks thread secara anonim." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari status atau balasan Mastodon." : "Status publik dan thread yang tersedia diperiksa; belum ditemukan tautan preset.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
+async function scrapeVimeo(url) {
+  const endpoint = new URL("https://vimeo.com/api/oembed.json");
+  endpoint.searchParams.set("url", url);
+  const response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4200) });
+  if (!response.ok) throw new Error("Vimeo oEmbed HTTP " + response.status);
+  const payload = await safeReadJson(response);
+  const scanItems = [];
+  if (payload.title) scanItems.push({ text: payload.title, pinned: true, byAuthor: true, sourceType: "title" });
+  if (payload.description) scanItems.push({ text: payload.description, pinned: true, byAuthor: true, sourceType: "description" });
+  if (payload.html) scanItems.push({ text: payload.html, pinned: false, byAuthor: false, sourceType: "oembed" });
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const found = presetLinks.length > 0;
+  return {
+    status: true, code: 200, creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "vimeo",
+      author: payload.author_name || "", videoUrl: url,
+      video: { url, title: payload.title || "Vimeo video", cover: payload.thumbnail_url || undefined },
+      scan: { comments: 0, replies: 0, incomplete: true, stages: [
+        { stage: "metadata", status: "done", detail: "Metadata video publik dibaca melalui Vimeo oEmbed." },
+        { stage: "comments", status: "partial", detail: "Vimeo oEmbed tidak menyediakan daftar komentar." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari metadata atau embed Vimeo." : "Metadata Vimeo diperiksa; belum ditemukan tautan preset.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
+async function scrapeBluesky(url) {
+  const match = String(url).match(/bsky\.app\/profile\/([^/]+)\/post\/([^/?#]+)/i);
+  if (!match) throw new Error("Format tautan post Bluesky tidak dikenali.");
+  const [, handle, rkey] = match;
+  const resolveUrl = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" + encodeURIComponent(handle);
+  const resolveResponse = await fetch(resolveUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(3500) });
+  if (!resolveResponse.ok) throw new Error("Bluesky handle resolution HTTP " + resolveResponse.status);
+  const identity = await safeReadJson(resolveResponse);
+  const uri = "at://" + identity.did + "/app.bsky.feed.post/" + rkey;
+  const threadUrl = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri=" + encodeURIComponent(uri) + "&depth=6&parentHeight=0";
+  const threadResponse = await fetch(threadUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) });
+  if (!threadResponse.ok) throw new Error("Bluesky thread HTTP " + threadResponse.status);
+  const payload = await safeReadJson(threadResponse);
+  const root = payload.thread?.post;
+  if (!root) throw new Error("Post Bluesky tidak tersedia atau tidak publik.");
+  const scanItems = [];
+  const addPost = (post, type) => {
+    const text = post?.record?.text || "";
+    if (text) scanItems.push({ text, pinned: type === "description", byAuthor: type === "description", sourceType: type });
+  };
+  addPost(root, "description");
+  let comments = 0;
+  let replies = 0;
+  const visit = (node, depth = 0) => {
+    for (const reply of node?.replies || []) {
+      if (reply?.post?.record?.text) {
+        addPost(reply.post, "reply");
+        if (depth === 0) comments++; else replies++;
+      }
+      visit(reply, depth + 1);
+    }
+  };
+  visit(payload.thread);
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const author = root.author?.handle || handle;
+  const found = presetLinks.length > 0;
+  return {
+    status: true,
+    code: 200,
+    creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "bluesky", author: "@" + author, videoUrl: url,
+      video: { url, title: root.record?.text || "Bluesky post", stats: { likes: root.likeCount || 0, comments: comments + replies } },
+      scan: { comments, replies, incomplete: false, stages: [
+        { stage: "metadata", status: "done", detail: "Post publik dan metadata author berhasil dibaca melalui AT Protocol." },
+        { stage: "comments", status: "done", detail: comments + " komentar dan " + replies + " balasan thread publik diperiksa." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari post atau balasan Bluesky." : "Post dan balasan publik diperiksa, tetapi belum ada tautan preset.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
+async function scrapeTelegram(url) {
+  const match = String(url).match(/(?:t\.me|telegram\.me)\/(?:s\/)?([a-zA-Z0-9_]+)/i);
+  if (!match) throw new Error("Tautan channel Telegram publik tidak dikenali.");
+  const channel = match[1];
+  const page = await fetchPublicPage("https://t.me/s/" + encodeURIComponent(channel));
+  const scanItems = [];
+  if (page.title) scanItems.push({ text: page.title, pinned: true, byAuthor: true, sourceType: "channel-title" });
+  if (page.description) scanItems.push({ text: page.description, pinned: true, byAuthor: true, sourceType: "channel-description" });
+  const messageBlocks = [...page.html.matchAll(/<div[^>]*class=[\\\"'][^\\\"']*tgme_widget_message_text[^\\\"']*[\\\"'][^>]*>([\s\S]*?)<\/div>/gi)];
+  for (const block of messageBlocks.slice(-40)) {
+    const text = decodePublicHtml(block[1]);
+    if (text) scanItems.push({ text, pinned: false, byAuthor: false, sourceType: "channel-post" });
+  }
+  if (!messageBlocks.length && page.text) scanItems.push({ text: page.text, pinned: false, byAuthor: false, sourceType: "channel-preview" });
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 7000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const found = presetLinks.length > 0;
+  return {
+    status: true,
+    code: 200,
+    creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "telegram", author: channel, videoUrl: url,
+      video: { url, title: page.title || "Telegram channel " + channel, cover: page.cover || undefined },
+      scan: { comments: 0, replies: 0, incomplete: true, stages: [
+        { stage: "metadata", status: "done", detail: "Preview channel Telegram publik berhasil dibaca." },
+        { stage: "comments", status: "partial", detail: scanItems.filter((item) => item.sourceType === "channel-post").length + " post channel publik diperiksa; reply thread tidak dihitung." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan pada preview post channel Telegram publik." : "Preview channel publik diperiksa; tidak ada tautan preset yang terdeteksi.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
 async function scrapeDirect(url) {
   const scanItems = [{ text: url, pinned: true, byAuthor: true, sourceType: "direct" }];
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems);
@@ -1463,36 +1837,16 @@ async function findAmPresets(inputUrl) {
 
   const platform = detectPlatform(inputUrl);
   switch (platform) {
-    case "youtube":
-      return await scrapeYouTube(inputUrl);
-    case "tiktok":
-      return await scrapeTikTok(inputUrl);
-    case "instagram":
-      return await scrapeInstagram(inputUrl);
-    case "direct":
-      return await scrapeDirect(inputUrl);
-    default: {
-      const scanItems = [{ text: inputUrl, pinned: true, byAuthor: true, sourceType: "general" }];
-      const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems);
-      const found = presetLinks.length > 0;
-      return {
-        status: true,
-        code: 200,
-        creator: "Kyno",
-        result: {
-          found,
-          totalPresets: presetLinks.length,
-          platform,
-          author: "",
-          videoUrl: inputUrl,
-          presetLinks,
-          message: found
-            ? `Berhasil menemukan ${presetLinks.length} preset Alight Motion.`
-            : "Preset tidak ditemukan.",
-          otherLinks: otherLinks.length > 0 ? otherLinks : undefined,
-        },
-      };
-    }
+    case "youtube": return await scrapeYouTube(inputUrl);
+    case "tiktok": return await scrapeTikTok(inputUrl);
+    case "instagram": return await scrapeInstagram(inputUrl);
+    case "x": return await scrapeX(inputUrl);
+    case "mastodon": return await scrapeMastodon(inputUrl);
+    case "vimeo": return await scrapeVimeo(inputUrl);
+    case "bluesky": return await scrapeBluesky(inputUrl);
+    case "telegram": return await scrapeTelegram(inputUrl);
+    case "direct": return await scrapeDirect(inputUrl);
+    default: return await scrapePublicMetadata(inputUrl, platform);
   }
 }
 
