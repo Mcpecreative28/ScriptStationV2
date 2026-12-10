@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 const { findAmPresets } = require('./amfinder-preset-scraper.cjs') as {
   findAmPresets: (url: string) => Promise<{ status: boolean; result?: Record<string, any>; error?: string }>;
 };
-const { searchSongPresets } = require('./amfinder-song-search.cjs') as {
+const { searchSongPresets } = require('../server/amfinder-song-search.cjs') as {
   searchSongPresets: (song: string, platforms: string[], scanVideo: typeof findAmPresets) => Promise<Record<string, any>>;
 };
 export default async function handler(req: any, res: any) {
