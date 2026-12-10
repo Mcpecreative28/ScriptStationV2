@@ -17,7 +17,6 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import Shell from '../components/Shell';
-import AmPresetDiscovery from '../components/AmPresetDiscovery';
 
 type Preset = {
   type?: string;
@@ -134,11 +133,11 @@ function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
   return (
     <div className="relative flex h-20 w-20 items-center justify-center">
       <div
-        className={`absolute inset-0 rounded-[26px] bg-gradient-to-br from-[#c6df75]/30 via-[#819c3d]/15 to-transparent blur-xl transition-opacity duration-700 ${
+        className={`absolute inset-0 rounded-[26px] bg-gradient-to-br from-[#39ff78]/30 via-[#0b8a39]/15 to-transparent blur-xl transition-opacity duration-700 ${
           active ? 'opacity-100 scale-110' : 'opacity-65'
         }`}
       />
-      <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[24px] border border-[#d7ee91]/35 bg-[linear-gradient(135deg,rgba(198,223,117,0.20),rgba(27,35,17,0.72))] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(20,235,95,0.2),0_18px_45px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+      <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[24px] border border-[#8effb2]/35 bg-[linear-gradient(135deg,rgba(46,245,109,0.20),rgba(6,38,18,0.65))] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(20,235,95,0.2),0_18px_45px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
         <svg
           viewBox="0 0 64 64"
           fill="none"
@@ -148,19 +147,19 @@ function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
         >
           <defs>
             <linearGradient id="amLensRim" x1="10" y1="8" x2="46" y2="46" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#f2ffd5" />
-              <stop offset="50%" stopColor="#c6df75" />
-              <stop offset="100%" stopColor="#819c3d" />
+              <stop offset="0%" stopColor="#d8ffe3" />
+              <stop offset="50%" stopColor="#43f980" />
+              <stop offset="100%" stopColor="#058c38" />
             </linearGradient>
             <linearGradient id="amWaveGrad" x1="16" y1="18" x2="40" y2="38" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="45%" stopColor="#e4f4ae" />
-              <stop offset="100%" stopColor="#9ebc4e" />
+              <stop offset="45%" stopColor="#7bffa4" />
+              <stop offset="100%" stopColor="#14d459" />
             </linearGradient>
             <radialGradient id="amLensGlass" cx="27" cy="27" r="18" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#c6df75" stopOpacity="0.24" />
-              <stop offset="70%" stopColor="#303b1b" stopOpacity="0.55" />
-              <stop offset="100%" stopColor="#18200f" stopOpacity="0.85" />
+              <stop offset="0%" stopColor="#3dff81" stopOpacity="0.24" />
+              <stop offset="70%" stopColor="#093819" stopOpacity="0.55" />
+              <stop offset="100%" stopColor="#04170a" stopOpacity="0.85" />
             </radialGradient>
           </defs>
 
@@ -173,7 +172,7 @@ function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
           />
           <path
             d="M43 43L53.5 53.5"
-            stroke="#303b1b"
+            stroke="#062912"
             strokeWidth="2"
             strokeLinecap="round"
           />
@@ -207,12 +206,12 @@ function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
           />
           <path
             d="M21.5 35.5C24.2 31.5 26.8 27.8 29.8 27.8C32.4 27.8 33.5 35.8 36.5 33.2"
-            stroke="#d7ee91"
+            stroke="#59ff8f"
             strokeOpacity="0.65"
             strokeWidth="2"
             strokeLinecap="round"
           />
-          <circle cx="38.2" cy="24.5" r="2.2" fill="#f2ffd5" />
+          <circle cx="38.2" cy="24.5" r="2.2" fill="#e6ffed" />
         </svg>
       </div>
     </div>
@@ -350,7 +349,6 @@ export default function AMFinder() {
             <div><div className="mb-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]"><span className="grid h-9 w-9 place-items-center rounded-xl border border-[#c6df75]/25 bg-[#c6df75]/10"><Layers size={17}/></span> Media intelligence / 01</div><h1 className="max-w-3xl text-4xl font-semibold leading-[1.04] tracking-[-.055em] text-white sm:text-6xl">Temukan preset yang tersembunyi di <span className="text-[#c6df75]">balik video.</span></h1><p className="mt-5 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">AM Finder menelusuri tautan publik pada deskripsi, komentar, dan balasan video untuk menemukan preset Alight Motion.</p></div>
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10"><div className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Format</p><p className="mt-2 text-sm font-semibold text-white">5MB / XML</p></div><div className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Mode</p><p className="mt-2 text-sm font-semibold text-white">Deep scan</p></div><div className="col-span-2 flex items-center gap-2 bg-[#151b18] px-4 py-3 text-xs text-zinc-400"><ShieldCheck size={14} className="text-[#c6df75]"/> Hanya tautan publik yang dapat diakses</div></div>
           </header>
-          <AmPresetDiscovery />
           <section className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151b18]">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Source inspector</p><h2 className="mt-1 text-base font-semibold text-white">Masukkan tautan sumber</h2></div><AmFinderLensEmblem active={loading}/></div>

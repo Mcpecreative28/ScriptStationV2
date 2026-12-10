@@ -8,7 +8,7 @@ const { findAmPresets } = require('./amfinder-preset-scraper.cjs') as {
   findAmPresets: (url: string) => Promise<{ status: boolean; result?: { presetLinks?: Array<Record<string, unknown>> } }>;
 };
 const { searchAmPresets } = require('./amfinder-search.cjs') as {
-  searchAmPresets: (query: string, platforms: string[], finder: typeof findAmPresets) => Promise<{
+  searchAmPresets: (query: string, platforms: string[] | undefined, finder: typeof findAmPresets) => Promise<{
     query: string;
     queried: string[];
     sources: Array<{ title: string; url: string; description: string; platform: string; inspected: boolean }>;
@@ -38,7 +38,7 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const data = await searchAmPresets(query, platforms || [], findAmPresets);
+    const data = await searchAmPresets(query, platforms, findAmPresets);
     return res.status(200).json({ success: true, data });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Pencarian gagal diproses.';
