@@ -273,7 +273,7 @@ async function searchBingCandidates(song, platform) {
         Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
         Referer: "https://www.bing.com/",
       },
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5500),
     });
     if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
     return parseBingRss(await response.text(), platform);
@@ -287,7 +287,7 @@ async function searchBingCandidates(song, platform) {
 
 async function discoverPlatformCandidates(song, platform) {
   const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
-  const queries = buildDiscoveryQueries(song, platform).slice(0, platform === "tiktok" ? 3 : 4);
+  const queries = buildDiscoveryQueries(song, platform).slice(0, 2);
   const directSearch = platform === "youtube" ? searchYouTubeVideos
     : platform === "tiktok" ? searchTikTokVideos
     : platform === "bluesky" ? searchBlueskyPosts
@@ -457,11 +457,20 @@ async function searchSongPresets(song, platforms, scanVideo) {
     .filter((platform) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, platform)))];
   if (!selected.length) throw new Error("Pilih setidaknya satu platform.");
   const { tags } = buildSongHashtags(song);
-  const settled = await Promise.allSettled(selected.map((platform) => discoverPlatformCandidates(song, platform)));
+  const settled = await mapConcurrent(selected, 4, async (platform) => {
+    try {
+      return { platform, status: "fulfilled", value: await discoverPlatformCandidates(song, platform) };
+    } catch (reason) {
+      return { platform, status: "rejected", reason };
+    }
+  });
   const sources = [], warnings = [], failed = [];
-  settled.forEach((entry, index) => {
+  settled.forEach((entry) => {
     if (entry.status === "fulfilled") sources.push(...entry.value);
-    else { failed.push(selected[index]); warnings.push(PLATFORM_LABELS[selected[index]] + ": indeks publik tidak merespons."); }
+    else {
+      failed.push(entry.platform);
+      warnings.push(PLATFORM_LABELS[entry.platform] + ": indeks publik tidak merespons.");
+    }
   });
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()]
     .sort((a, b) => scoreCandidateRelevance(b, song, b.platformId) - scoreCandidateRelevance(a, song, a.platformId))
@@ -475,8 +484,8 @@ async function searchSongPresets(song, platforms, scanVideo) {
     const perPlatformLimit = platform === "tiktok" ? 4 : platform === "youtube" ? 3 : platform === "instagram" ? 2 : 1;
     scanCandidates.push(...eligibleSources.filter((source) => source.platformId === platform).slice(0, perPlatformLimit));
   }
-  const selectedScanCandidates = scanCandidates.slice(0, 16);
-  const scans = await mapConcurrent(selectedScanCandidates, 3, async (source) => {
+  const selectedScanCandidates = scanCandidates.slice(0, 12);
+  const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
     return { source, result: response.result };
