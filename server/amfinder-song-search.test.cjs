@@ -148,7 +148,7 @@ test("registers broad social discovery sources with honest capability levels", (
     assert.ok(PLATFORM_CAPABILITIES[platform], platform + " must describe its capabilities");
   }
   assert.equal(PLATFORM_CAPABILITIES.bluesky.level, "deep");
-  assert.equal(PLATFORM_CAPABILITIES.facebook.level, "metadata");
+  assert.equal(PLATFORM_CAPABILITIES.facebook.level, "partial");
 });
 
 test("platform URL allowlist parser accepts the added social platforms", () => {
