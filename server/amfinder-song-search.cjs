@@ -215,7 +215,10 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()].slice(0, 30);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
-  const scanCandidates = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId)).slice(0, 12);
+  const eligibleSources = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId));
+  const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 6);
+  const otherCandidates = eligibleSources.filter((source) => source.platformId !== "youtube");
+  const scanCandidates = [...youtubeCandidates, ...otherCandidates].slice(0, 12);
   const scans = await mapConcurrent(scanCandidates, 2, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");

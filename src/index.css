@@ -295,3 +295,28 @@ select option { color: var(--ss-text); background: #151c19; }
 @media (max-width: 520px) {
   .ss-amfinder-page { padding-left: 1rem; padding-right: 1rem; }
 }
+
+
+/* AM Finder discovery refresh */
+.ss-am-discovery { isolation: isolate; }
+.ss-am-discovery input { color-scheme: dark; }
+.ss-am-discovery button { -webkit-tap-highlight-color: transparent; }
+.ss-am-discovery button:focus-visible,
+.ss-am-discovery a:focus-visible {
+  outline: 2px solid var(--ss-accent, #c6df75);
+  outline-offset: 3px;
+}
+.ss-am-discovery article { min-width: 0; }
+.ss-am-discovery img { display: block; }
+.ss-am-discovery [role="alert"] { line-height: 1.55; }
+.ss-am-discovery summary { list-style-position: inside; }
+@media (max-width: 520px) {
+  .ss-am-discovery { border-radius: 17px; }
+  .ss-am-discovery form { padding: 14px; }
+  .ss-am-discovery button { touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-am-discovery *,
+  .ss-am-discovery *::before,
+  .ss-am-discovery *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

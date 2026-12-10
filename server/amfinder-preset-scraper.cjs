@@ -1,5 +1,7 @@
 // Match complete URL tokens, not just a recognized hostname. Keep Markdown
 // link labels and hrefs separate by excluding square/round brackets from tokens.
+const { PRESET_HASHTAGS } = require("./amfinder-song-search.cjs");
+
 const URL_REGEX = /(?:https?:\/\/|www\.)[^\s<>"'`()[\]{}]+|(?<![\w@])(?:alight\.link|alightcreative\.com|alightmotion\.com|drive\.google\.com|drive\.usercontent\.google\.com|mediafire\.com|sfile\.mobi|mega\.nz|dropbox\.com|1drv\.ms|onedrive\.live\.com|pixeldrain\.com|gofile\.io|catbox\.moe|we\.tl|s\.id|bit\.ly|tinyurl\.com|cutt\.ly|t\.co|rb\.gy|linktr\.ee|heylink\.me|beacons\.ai|taplink\.cc|snipfeed\.co)(?:\/[^\s<>"'`()[\]{}]*)?/gi;
 const PRESET_5MB_REGEX = /alight\.link|alightcreative\.com|alightmotion\.com/i;
 const PRESET_XML_REGEX = /drive\.google\.com|drive\.usercontent\.google\.com|mediafire\.com|sfile\.mobi|mega\.nz|dropbox\.com|1drv\.ms|onedrive\.live\.com|pixeldrain\.com|gofile\.io|catbox\.moe|we\.tl|\.xml(?:[?#]|$)/i;
@@ -369,6 +371,72 @@ async function extractPresetsFromScanItems(scanItems, deadlineMs = Infinity) {
   };
 }
 
+
+async function scrapeYouTubeCommentsInnertube(videoId, scanItems, startTime) {
+  const endpoint = "https://www.youtube.com/youtubei/v1/next?prettyPrint=false";
+  const context = { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } };
+  const seen = new Set(), tokens = [];
+  let comments = 0, replies = 0, pages = 0;
+  const collect = (payload) => {
+    const visit = (value, inReplies = false) => {
+      if (!value || typeof value !== "object") return;
+      if (Array.isArray(value)) { for (const item of value) visit(item, inReplies); return; }
+      const renderer = value.commentRenderer;
+      if (renderer) {
+        const id = renderer.commentId || "";
+        const text = (renderer.contentText?.runs || []).map((run) => run.text || "").join("") || renderer.contentText?.simpleText || "";
+        const key = id || text;
+        if (text && key && !seen.has(key)) {
+          seen.add(key);
+          const pinned = Boolean(renderer.pinnedCommentBadge || renderer.pinnedCommentBadgeRenderer);
+          scanItems.push({ text, pinned, byAuthor: false, sourceType: pinned ? "pinned-comment" : inReplies ? "reply" : "comment" });
+          if (inReplies) replies++; else comments++;
+        }
+      }
+      const token = value.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+      if (token && !tokens.includes(token)) tokens.push(token);
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "commentRenderer" || key === "continuationItemRenderer") continue;
+        visit(child, inReplies || key === "replies" || key === "commentRepliesRenderer");
+      }
+    };
+    visit(payload);
+  };
+  const request = async (body) => {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36", Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/watch?v=" + videoId },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(2800),
+    });
+    if (!response.ok) throw new Error("YouTube public comments HTTP " + response.status);
+    return response.json();
+  };
+  try {
+    collect(await request({ context, videoId }));
+    pages++;
+    let cursor = 0;
+    while (cursor < tokens.length && pages < 4 && Date.now() - startTime < 6900) {
+      const token = tokens[cursor++];
+      collect(await request({ context, continuation: token }));
+      pages++;
+    }
+    return { comments, replies, pages, unavailable: comments + replies === 0, error: "" };
+  } catch (error) {
+    return { comments, replies, pages, unavailable: true, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function findPresetHashtags(scanItems) {
+  const allowed = new Set(PRESET_HASHTAGS.map((tag) => tag.toLowerCase()));
+  const matches = new Set();
+  for (const item of scanItems) {
+    for (const tag of String(item.text || "").match(/#[a-z0-9_]+/gi) || []) {
+      if (allowed.has(tag.toLowerCase())) matches.add(tag.toLowerCase());
+    }
+  }
+  return [...matches];
+}
+
 async function scrapeYouTube(url) {
   const startTime = Date.now();
   const videoId = extractYouTubeId(url);
@@ -464,9 +532,17 @@ async function scrapeYouTube(url) {
       youtubeCommentsError = error instanceof Error ? error.message : String(error);
       stages.push({ stage: "comments", status: "error", detail: youtubeCommentsError });
     }
+  } else {
+    const publicComments = await scrapeYouTubeCommentsInnertube(videoId, scanItems, startTime);
+    youtubeCommentsScanned = publicComments.comments;
+    youtubeRepliesScanned = publicComments.replies;
+    youtubeCommentsUnavailable = publicComments.unavailable;
+    youtubeCommentsError = publicComments.error;
+    stages.push({ stage: "comments", status: publicComments.comments + publicComments.replies > 0 ? "done" : "partial", detail: publicComments.comments + publicComments.replies > 0 ? `${publicComments.comments} komentar & ${publicComments.replies} balasan dipindai tanpa API key` : publicComments.error || "Komentar tidak tersedia melalui endpoint publik" });
   }
 
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, startTime + 8800);
+  const presetHashtags = findPresetHashtags(scanItems);
   const found = presetLinks.length > 0;
   return {
     status: true,
@@ -489,21 +565,23 @@ async function scrapeYouTube(url) {
         cover: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
       },
       presetLinks,
+      presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
       scan: {
         comments: youtubeCommentsScanned,
         replies: youtubeRepliesScanned,
-        incomplete: youtubeCommentsUnavailable || !youtubeKey,
-        requiresApiKey: !youtubeKey,
+        incomplete: youtubeCommentsUnavailable,
+        requiresApiKey: false,
         error: youtubeCommentsError || undefined,
         stages,
       },
       message: found
         ? `Berhasil menemukan ${presetLinks.length} preset Alight Motion dari sumber video dan komentar yang tersedia.`
-        : !youtubeKey
-          ? "Deskripsi video diperiksa. Untuk memindai komentar dan balasan YouTube, tambahkan YOUTUBE_API_KEY di Environment Variables Vercel."
+        : presetHashtags.length
+          ? `Ditemukan bukti hashtag preset: ${presetHashtags.join(", ")}. Belum ada tautan file yang terdeteksi.`
           : youtubeCommentsUnavailable
-            ? `Komentar YouTube gagal diakses: ${youtubeCommentsError || "API tidak memberikan respons yang dapat diproses."}`
-            : `Sudah memeriksa ${youtubeCommentsScanned} komentar dan ${youtubeRepliesScanned} balasan, tetapi belum menemukan preset yang dikenali.`,
+            ? `Deskripsi sudah diperiksa. Komentar publik tidak dapat diakses: ${youtubeCommentsError || "komentar mungkin dibatasi atau endpoint publik menolak permintaan."}`
+            : `Sudah memeriksa ${youtubeCommentsScanned} komentar dan ${youtubeRepliesScanned} balasan, tetapi belum menemukan tautan preset.`,
       otherLinks: otherLinks.length > 0 ? otherLinks : undefined,
     },
   };
