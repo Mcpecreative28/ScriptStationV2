@@ -2,7 +2,7 @@ export const maxDuration = 60;
 export const config = { maxDuration: 60 };
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { findAmPresets } = require('./amfinder-preset-scraper.cjs') as {
+const { findAmPresets } = require('../server/amfinder-preset-scraper.cjs') as {
   findAmPresets: (url: string) => Promise<{ status: boolean; result?: Record<string, any>; error?: string }>;
 };
 const { searchSongPresets } = require('../server/amfinder-song-search.cjs') as {
