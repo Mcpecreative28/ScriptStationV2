@@ -54,14 +54,15 @@ export default function Search() {
   useEffect(() => {
     let active = true;
     async function loadResources() {
-      if (!db) {
+      const database = db;
+      if (!database) {
         if (active) { setError('Firebase belum terkonfigurasi.'); setLoading(false); }
         return;
       }
       try {
         setLoading(true); setError('');
         const snapshot = await cachedRequest('ss:v2:approved-resource-query', () => getDocs(query(
-          collection(db, 'scripts'),
+          collection(database, 'scripts'),
           where('status', '==', 'approved')
         )), 20_000);
         const data: Resource[] = snapshot.docs.map((document) => {
