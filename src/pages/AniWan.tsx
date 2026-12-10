@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { usePersistentState } from '../lib/use-persistent-state';
+import { cachedRequest } from '../lib/request-cache';
 
 type AniWanAnimeItem = {
   title: string;
@@ -180,20 +181,23 @@ async function fetchAniWanApi(
   if (filters?.status) params.set('status', filters.status);
   if (filters?.format) params.set('format', filters.format);
 
-  const res = await fetch(`/api/aniwan?${params.toString()}`, {
+  const requestUrl = `/api/aniwan?${params.toString()}`;
+  return cachedRequest(`ss:v2:aniwan:${requestUrl}`, async () => {
+    const res = await fetch(requestUrl, {
     headers: { Accept: 'application/json' },
   });
-  const text = await res.text();
-  if (!text || text.trim().startsWith('<')) {
-    throw new Error(
+    const text = await res.text();
+    if (!text || text.trim().startsWith('<')) {
+      throw new Error(
       `Server sedang sibuk (HTTP ${res.status}). Silakan ketuk muat ulang.`
     );
-  }
-  const json = JSON.parse(text);
-  if (!res.ok || json?.status === false) {
-    throw new Error(parseErrorString(json?.error));
-  }
-  return json;
+    }
+    const json = JSON.parse(text);
+    if (!res.ok || json?.status === false) {
+      throw new Error(parseErrorString(json?.error));
+    }
+    return json;
+  }, 20_000);
 }
 
 const LIQUID_PANEL =

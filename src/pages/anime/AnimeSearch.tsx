@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
+import { cachedRequest } from '../../lib/request-cache';
 import { AnimeBottomBar, type AnimeCard } from './AnimeHome';
 
 const SORT_OPTIONS = [
@@ -138,18 +139,20 @@ function MatrixDropdown({
 }
 
 async function safeFetchJson(url: string) {
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json' },
-  });
-  const text = await response.text();
-  if (!text || text.trim().startsWith('<')) {
-    throw new Error(`Endpoint API belum merespons JSON (HTTP ${response.status}).`);
-  }
-  const data = JSON.parse(text);
-  if (!response.ok || data?.status === false) {
-    throw new Error(data?.error || `Permintaan gagal (HTTP ${response.status}).`);
-  }
-  return data;
+  return cachedRequest(`ss:v2:anime:${url}`, async () => {
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+    });
+    const text = await response.text();
+    if (!text || text.trim().startsWith('<')) {
+      throw new Error(`Endpoint API belum merespons JSON (HTTP ${response.status}).`);
+    }
+    const data = JSON.parse(text);
+    if (!response.ok || data?.status === false) {
+      throw new Error(data?.error || `Permintaan gagal (HTTP ${response.status}).`);
+    }
+    return data;
+  }, 30_000);
 }
 
 export default function AnimeSearch() {
