@@ -61,5 +61,6 @@ test("RSS discovery keeps candidates even before preset verification", () => {
   </channel></rss>`;
   const results = parseBingRss(xml, "tiktok");
   assert.equal(results.length, 2);
-  assert.ok(results.some((item) => /123$/.test(item.url)));\n  assert.ok(results.some((item) => /456$/.test(item.url)));
+  assert.ok(results.some((item) => /123$/.test(item.url)));
+  assert.ok(results.some((item) => /456$/.test(item.url)));
 });
