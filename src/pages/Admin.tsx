@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 
 import Shell from '../components/Shell';
+import { PageSkeleton } from '../components/Skeleton';
 import { auth, db } from '../lib/firebase';
 
 type Resource = {
@@ -684,32 +685,7 @@ export default function Admin() {
   }
 
   if (loading) {
-    return (
-      <Shell>
-        <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-32 sm:px-6">
-          <div className="glass overflow-hidden rounded-3xl p-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
-              <ShieldCheck
-                size={26}
-                className="animate-pulse text-zinc-300"
-              />
-            </div>
-
-            <h1 className="text-lg font-semibold text-white">
-              Memeriksa akses admin
-            </h1>
-
-            <p className="mt-2 text-sm text-zinc-500">
-              Memastikan sesi dan izin administrator...
-            </p>
-
-            <div className="mx-auto mt-6 h-1 w-40 overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="h-full w-1/2 animate-pulse rounded-full bg-white/50" />
-            </div>
-          </div>
-        </main>
-      </Shell>
-    );
+    return <Shell><PageSkeleton /></Shell>;
   }
 
   if (!user) {

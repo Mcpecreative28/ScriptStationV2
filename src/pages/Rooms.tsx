@@ -28,6 +28,7 @@ import {
 } from 'firebase/auth';
 
 import Shell from '../components/Shell';
+import { TableSkeleton } from '../components/Skeleton';
 import { usePersistentState } from '../lib/use-persistent-state';
 
 import { auth } from '../lib/firebase';
@@ -413,24 +414,7 @@ export default function Rooms() {
             "
           >
             {loading ? (
-              <div
-                className="
-                  flex
-                  flex-1
-                  items-center
-                  justify-center
-                  gap-3
-                  text-sm
-                  text-zinc-500
-                "
-              >
-                <LoaderCircle
-                  size={18}
-                  className="animate-spin"
-                />
-
-                Memuat pesan...
-              </div>
+              <div className="space-y-3 p-3"><TableSkeleton rows={5} /></div>
             ) : messages.length === 0 ? (
               <div className="m-auto text-center">
                 <MessageCircle

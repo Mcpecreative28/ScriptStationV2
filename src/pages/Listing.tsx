@@ -363,6 +363,7 @@ export default function Listing({
   }, [scopedResources]);
 
   useEffect(() => {
+    if (loading) return;
     if (!availableLanguages.includes(languageFilter)) {
       setLanguageFilter('All');
     }

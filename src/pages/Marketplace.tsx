@@ -37,6 +37,7 @@ import {
 } from 'firebase/auth';
 
 import Shell from '../components/Shell';
+import { ResourceGridSkeleton } from '../components/Skeleton';
 import { usePersistentState } from '../lib/use-persistent-state';
 import { auth } from '../lib/firebase';
 
@@ -898,17 +899,7 @@ export default function Marketplace() {
 
         <section className="mt-6">
           {loading ? (
-            <div
-              className={`${panelClass} flex min-h-52 flex-col items-center justify-center gap-3 p-6`}
-            >
-              <LoaderCircle
-                size={28}
-                className="animate-spin text-indigo-300"
-              />
-              <p className="text-sm text-zinc-400">
-                Memuat produk...
-              </p>
-            </div>
+            <ResourceGridSkeleton count={6} />
           ) : filteredProducts.length === 0 ? (
             <div
               className={`${panelClass} flex min-h-64 flex-col items-center justify-center px-5 py-12 text-center`}

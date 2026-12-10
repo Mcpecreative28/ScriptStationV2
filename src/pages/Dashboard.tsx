@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 
 import Shell from '../components/Shell';
+import { PageSkeleton } from '../components/Skeleton';
 import { auth, db } from '../lib/firebase';
 
 type Profile = {
@@ -709,29 +710,7 @@ export default function Dashboard() {
   const role = profile?.role || 'user';
 
   if (loading) {
-    return (
-      <Shell>
-        <main className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-12 pt-28 sm:px-6">
-          <div className="mx-auto max-w-md rounded-3xl border border-white/[0.08] bg-white/[0.025] p-8 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.04]">
-              <Loader2 size={25} className="animate-spin text-zinc-300" />
-            </div>
-
-            <h1 className="mt-5 text-lg font-semibold text-white">
-              Memuat dashboard
-            </h1>
-
-            <p className="mt-2 text-sm leading-6 text-zinc-500">
-              Menyiapkan profil dan resource milikmu...
-            </p>
-
-            <div className="mx-auto mt-6 h-1 w-40 overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="h-full w-1/2 animate-pulse rounded-full bg-white/50" />
-            </div>
-          </div>
-        </main>
-      </Shell>
-    );
+    return <Shell><PageSkeleton /></Shell>;
   }
 
   return (

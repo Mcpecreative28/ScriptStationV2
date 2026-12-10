@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 
 import Shell from '../components/Shell';
+import { PageSkeleton } from '../components/Skeleton';
 import { auth, db } from '../lib/firebase';
 
 type ResourceKind = 'Script' | 'Snippet' | 'Baileys';
@@ -1012,21 +1013,7 @@ export default function Upload() {
   }
 
   if (loading) {
-    return (
-      <Shell>
-        <main className="mx-auto max-w-5xl px-4 pb-16 pt-32 sm:px-6">
-          <div className="glass flex min-h-72 items-center justify-center rounded-3xl">
-            <div className="flex items-center gap-3 text-sm text-zinc-400">
-              <Loader2
-                size={18}
-                className="animate-spin text-violet-300"
-              />
-              Memeriksa autentikasi...
-            </div>
-          </div>
-        </main>
-      </Shell>
-    );
+    return <Shell><PageSkeleton /></Shell>;
   }
 
   if (!user) {
