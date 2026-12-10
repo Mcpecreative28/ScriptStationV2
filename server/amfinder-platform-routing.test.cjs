@@ -16,6 +16,7 @@ test("detects supported public social platform URLs", () => {
     ["https://www.pinterest.com/pin/123456/", "pinterest"],
     ["https://bsky.app/profile/editor.bsky.social/post/abc", "bluesky"],
     ["https://mastodon.social/@editor/123", "mastodon"],
+    ["https://mastodon.online/@editor/123", "mastodon"],
     ["https://www.linkedin.com/posts/editor_abc", "linkedin"],
     ["https://www.snapchat.com/spotlight/abc", "snapchat"],
     ["https://www.kwai.com/@editor/video/123", "kwai"],
