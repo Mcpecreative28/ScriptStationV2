@@ -113,7 +113,7 @@ export default async function handler(
 
   if (
     platform === 'ytmp4' &&
-    !['360', '480', '720', '1080', '1440', '2160'].includes(resolution)
+    !['144', '240', '360', '480', '720', '1080', '1440', '2160'].includes(resolution)
   ) {
     return jsonError(res, 400, 'Resolusi tidak didukung.');
   }
