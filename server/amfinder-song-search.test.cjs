@@ -129,6 +129,8 @@ test("builds platform-aware song plus preset discovery queries", () => {
   assert.ok(youtube.some((query) => /Memory Reboot.*alight motion preset/i.test(query)));
   assert.ok(youtube.some((query) => /AM preset XML/i.test(query)));
   assert.ok(tiktok.some((query) => /Memory Reboot.*preset AM/i.test(query)));
+  assert.ok(tiktok.some((query) => /Memory Reboot.*XML preset/i.test(query)));
+  assert.ok(youtube.some((query) => /Memory Reboot.*preset lyrics edit/i.test(query)));
   assert.ok(!youtube.some((query) => /#memoryreboot/i.test(query)));
 });
 
