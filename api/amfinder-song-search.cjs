@@ -80,7 +80,8 @@ function buildPlatformQueries(song, platform) {
   return [...new Set([phrase, partial, hashtags])];
 }
 function buildPlatformQuery(song, platform) {
-  return buildPlatformQueries(song, platform)[0];
+  const queries = buildPlatformQueries(song, platform);
+  return queries[0] + " OR " + queries[2];
 }
 function extractLinks(text) {
   const matches = String(text || "").match(/(?:https?:\/\/|www\.)[^\s<>"'\x60()[\]{}]+/gi) || [];
