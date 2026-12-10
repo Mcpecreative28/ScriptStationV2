@@ -2,23 +2,25 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink } = require("./amfinder-song-search.cjs");
 
-test("builds song-specific hashtag variants and stable general tags", () => {
+test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
-  assert.ok(result.tags.includes("#thoseeyes"));
-  assert.ok(result.tags.includes("#thoseeyesalightmotion"));
+  assert.equal(result.compact, "Those Eyes");
+  assert.deepEqual(result.tags, PRESET_HASHTAGS);
   assert.ok(result.tags.includes("#alightmotionpreset"));
+  assert.ok(!result.tags.includes("#thoseeyes"));
 });
 
 test("query combines song name, hashtags, and platform scope", () => {
   const query = buildPlatformQuery("Memory Reboot", "tiktok");
   assert.match(query, /site:tiktok\.com/);
-  assert.match(query, /#memoryreboot/);
+  assert.match(query, /#alightmotionpreset/);
+  assert.doesNotMatch(query, /#memoryreboot/);
   assert.match(query, /Memory Reboot/);
   assert.throws(() => buildPlatformQuery("x", "unknown"), /Platform tidak didukung/);
 });
 
 test("RSS parser only accepts the requested platform", () => {
-  const xml = `<rss><channel><item><title>Preset song</title><link>https://www.tiktok.com/@edit/video/123</link><description>#memoryreboot #alightmotion</description></item><item><title>Wrong</title><link>https://evil.test/x</link></item></channel></rss>`;
+  const xml = `<rss><channel><item><title>Preset song</title><link>https://www.tiktok.com/@edit/video/123</link><description>#memoryreboot #alightmotionpreset</description></item><item><title>Wrong</title><link>https://evil.test/x</link></item></channel></rss>`;
   assert.equal(parseBingRss(xml, "tiktok").length, 1);
 });
 
@@ -28,13 +30,15 @@ test("classifies WhatsApp channels and file hosts", () => {
   assert.equal(classifyLink("https://drive.google.com/file/d/123/view"), "File / XML");
 });
 
-test("searches partial words independently of complete song title and hashtags", () => {
+test("searches partial words while always requiring preset hashtags", () => {
   const queries = buildPlatformQueries("Those Eyes", "tiktok");
   assert.equal(queries.length, 2);
   assert.match(queries[0], /"Those Eyes"/);
   assert.match(queries[1], /"those" OR "eyes"/);
   assert.match(queries[1], /site:tiktok\.com/);
-  assert.match(queries[2], /#thoseeyes/);
+  assert.match(queries[0], /#alightmotionpreset/);
+  assert.match(queries[1], /#presetalightmotion/);
+  assert.doesNotMatch(queries.join(" "), /#thoseeyes/);
   assert.equal(buildPlatformQueries("those", "youtube").length, 2);
 });
 
