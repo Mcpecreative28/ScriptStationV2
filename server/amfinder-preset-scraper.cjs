@@ -1432,6 +1432,188 @@ async function scrapeInstagram(url) {
   };
 }
 
+function decodePublicHtml(value) {
+  return String(value || "")
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function readPublicMeta(html, key, attribute = "property") {
+  const escaped = key.replace(/[.*+?^$()|[\]\\]/g, "\\async function scrapeDirect(url) {");
+  const patterns = [
+    new RegExp("<meta[^>]+" + attribute + "=[\\\"']" + escaped + "[\\\"'][^>]+content=[\\\"']([^\\\"']*)[\\\"'][^>]*>", "i"),
+    new RegExp("<meta[^>]+content=[\\\"']([^\\\"']*)[\\\"'][^>]+" + attribute + "=[\\\"']" + escaped + "[\\\"'][^>]*>", "i"),
+  ];
+  for (const pattern of patterns) {
+    const match = String(html || "").match(pattern);
+    if (match?.[1]) return decodePublicHtml(match[1]);
+  }
+  return "";
+}
+
+async function fetchPublicPage(url) {
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; ScriptStationV2/2.3; +https://github.com/Mcpecreative28/ScriptStationV2)",
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+      Referer: new URL(url).origin + "/",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(4500),
+  });
+  if (!response.ok) throw new Error("Halaman publik menolak permintaan (HTTP " + response.status + ").");
+  const html = await response.text();
+  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = readPublicMeta(html, "og:title") || decodePublicHtml(titleTag?.[1] || "");
+  const description = readPublicMeta(html, "og:description")
+    || readPublicMeta(html, "description", "name")
+    || readPublicMeta(html, "twitter:description", "name");
+  const cover = readPublicMeta(html, "og:image");
+  const text = decodePublicHtml(html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+  ).slice(0, 12000);
+  return { html, title, description, cover, text };
+}
+
+async function scrapePublicMetadata(url, platform) {
+  const startTime = Date.now();
+  const page = await fetchPublicPage(url);
+  const scanItems = [];
+  if (page.title) scanItems.push({ text: page.title, pinned: true, byAuthor: true, sourceType: "title" });
+  if (page.description) scanItems.push({ text: page.description, pinned: true, byAuthor: true, sourceType: "description" });
+  if (page.text) scanItems.push({ text: page.text, pinned: false, byAuthor: false, sourceType: "public-page-text" });
+  scanItems.push({ text: page.html.slice(0, 160000), pinned: false, byAuthor: false, sourceType: "public-page-html" });
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, startTime + 7000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const found = presetLinks.length > 0;
+  const stages = [
+    { stage: "metadata", status: page.title || page.description ? "done" : "partial", detail: page.title || page.description ? "Metadata halaman publik berhasil dibaca." : "Halaman terbuka, tetapi metadata terbatas." },
+    { stage: "comments", status: "partial", detail: "Platform ini belum menyediakan jalur komentar publik yang stabil pada pemindai ini; komentar tidak dihitung sebagai sudah diperiksa." },
+    { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+  ];
+  return {
+    status: true,
+    code: 200,
+    creator: "Kyno",
+    result: {
+      found,
+      totalPresets: presetLinks.length,
+      platform,
+      author: "",
+      videoUrl: url,
+      video: { url, title: page.title || page.description || "Halaman publik " + platform, cover: page.cover || undefined },
+      scan: { comments: 0, replies: 0, incomplete: true, stages },
+      presetLinks,
+      presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari metadata atau konten halaman publik." : "Metadata halaman publik berhasil diperiksa; komentar tidak tersedia melalui jalur publik yang digunakan.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
+async function scrapeBluesky(url) {
+  const match = String(url).match(/bsky\.app\/profile\/([^/]+)\/post\/([^/?#]+)/i);
+  if (!match) throw new Error("Format tautan post Bluesky tidak dikenali.");
+  const [, handle, rkey] = match;
+  const resolveUrl = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" + encodeURIComponent(handle);
+  const resolveResponse = await fetch(resolveUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(3500) });
+  if (!resolveResponse.ok) throw new Error("Bluesky handle resolution HTTP " + resolveResponse.status);
+  const identity = await safeReadJson(resolveResponse);
+  const uri = "at://" + identity.did + "/app.bsky.feed.post/" + rkey;
+  const threadUrl = "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri=" + encodeURIComponent(uri) + "&depth=6&parentHeight=0";
+  const threadResponse = await fetch(threadUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) });
+  if (!threadResponse.ok) throw new Error("Bluesky thread HTTP " + threadResponse.status);
+  const payload = await safeReadJson(threadResponse);
+  const root = payload.thread?.post;
+  if (!root) throw new Error("Post Bluesky tidak tersedia atau tidak publik.");
+  const scanItems = [];
+  const addPost = (post, type) => {
+    const text = post?.record?.text || "";
+    if (text) scanItems.push({ text, pinned: type === "description", byAuthor: type === "description", sourceType: type });
+  };
+  addPost(root, "description");
+  let replies = 0;
+  const visit = (node) => {
+    for (const reply of node?.replies || []) {
+      if (reply?.post?.record?.text) { addPost(reply.post, "reply"); replies++; }
+      visit(reply);
+    }
+  };
+  visit(payload.thread);
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const author = root.author?.handle || handle;
+  const found = presetLinks.length > 0;
+  return {
+    status: true,
+    code: 200,
+    creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "bluesky", author: "@" + author, videoUrl: url,
+      video: { url, title: root.record?.text || "Bluesky post", stats: { likes: root.likeCount || 0, comments: replies } },
+      scan: { comments: replies, replies, incomplete: false, stages: [
+        { stage: "metadata", status: "done", detail: "Post publik dan metadata author berhasil dibaca melalui AT Protocol." },
+        { stage: "comments", status: "done", detail: replies + " balasan thread publik diperiksa." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari post atau balasan Bluesky." : "Post dan balasan publik diperiksa, tetapi belum ada tautan preset.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
+async function scrapeTelegram(url) {
+  const match = String(url).match(/(?:t\.me|telegram\.me)\/(?:s\/)?([a-zA-Z0-9_]+)/i);
+  if (!match) throw new Error("Tautan channel Telegram publik tidak dikenali.");
+  const channel = match[1];
+  const page = await fetchPublicPage("https://t.me/s/" + encodeURIComponent(channel));
+  const scanItems = [];
+  if (page.title) scanItems.push({ text: page.title, pinned: true, byAuthor: true, sourceType: "channel-title" });
+  if (page.description) scanItems.push({ text: page.description, pinned: true, byAuthor: true, sourceType: "channel-description" });
+  const messageBlocks = [...page.html.matchAll(/<div[^>]*class=[\\\"'][^\\\"']*tgme_widget_message_text[^\\\"']*[\\\"'][^>]*>([\s\S]*?)<\/div>/gi)];
+  for (const block of messageBlocks.slice(-40)) {
+    const text = decodePublicHtml(block[1]);
+    if (text) scanItems.push({ text, pinned: false, byAuthor: false, sourceType: "channel-post" });
+  }
+  if (!messageBlocks.length && page.text) scanItems.push({ text: page.text, pinned: false, byAuthor: false, sourceType: "channel-preview" });
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 7000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const found = presetLinks.length > 0;
+  return {
+    status: true,
+    code: 200,
+    creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "telegram", author: channel, videoUrl: url,
+      video: { url, title: page.title || "Telegram channel " + channel, cover: page.cover || undefined },
+      scan: { comments: 0, replies: 0, incomplete: true, stages: [
+        { stage: "metadata", status: "done", detail: "Preview channel Telegram publik berhasil dibaca." },
+        { stage: "comments", status: "partial", detail: scanItems.filter((item) => item.sourceType === "channel-post").length + " post channel publik diperiksa; reply thread tidak dihitung." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtagS([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan pada preview post channel Telegram publik." : "Preview channel publik diperiksa; tidak ada tautan preset yang terdeteksi.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
 async function scrapeDirect(url) {
   const scanItems = [{ text: url, pinned: true, byAuthor: true, sourceType: "direct" }];
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems);
@@ -1463,36 +1645,13 @@ async function findAmPresets(inputUrl) {
 
   const platform = detectPlatform(inputUrl);
   switch (platform) {
-    case "youtube":
-      return await scrapeYouTube(inputUrl);
-    case "tiktok":
-      return await scrapeTikTok(inputUrl);
-    case "instagram":
-      return await scrapeInstagram(inputUrl);
-    case "direct":
-      return await scrapeDirect(inputUrl);
-    default: {
-      const scanItems = [{ text: inputUrl, pinned: true, byAuthor: true, sourceType: "general" }];
-      const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems);
-      const found = presetLinks.length > 0;
-      return {
-        status: true,
-        code: 200,
-        creator: "Kyno",
-        result: {
-          found,
-          totalPresets: presetLinks.length,
-          platform,
-          author: "",
-          videoUrl: inputUrl,
-          presetLinks,
-          message: found
-            ? `Berhasil menemukan ${presetLinks.length} preset Alight Motion.`
-            : "Preset tidak ditemukan.",
-          otherLinks: otherLinks.length > 0 ? otherLinks : undefined,
-        },
-      };
-    }
+    case "youtube": return await scrapeYouTube(inputUrl);
+    case "tiktok": return await scrapeTikTok(inputUrl);
+    case "instagram": return await scrapeInstagram(inputUrl);
+    case "bluesky": return await scrapeBluesky(inputUrl);
+    case "telegram": return await scrapeTelegram(inputUrl);
+    case "direct": return await scrapeDirect(inputUrl);
+    default: return await scrapePublicMetadata(inputUrl, platform);
   }
 }
 
