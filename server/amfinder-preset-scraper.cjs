@@ -587,6 +587,32 @@ async function scrapeYouTube(url) {
   };
 }
 
+async function fetchTikTokOembed(url) {
+  const endpoint = "https://www.tiktok.com/oembed?url=" + encodeURIComponent(url);
+  const response = await fetch(endpoint, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      Accept: "application/json",
+      Referer: "https://www.tiktok.com/",
+    },
+    signal: AbortSignal.timeout(3200),
+  });
+  if (!response.ok) throw new Error("TikTok oEmbed HTTP " + response.status);
+  const data = await safeReadJson(response);
+  if (!data?.title && !data?.author_name) throw new Error("Metadata publik TikTok tidak tersedia.");
+  const id = String(url.match(/\/video\/(\d+)/)?.[1] || "");
+  const authorUrl = String(data.author_url || "");
+  const authorId = authorUrl.match(/@([^/?]+)/)?.[1] || "";
+  return {
+    id,
+    title: String(data.title || ""),
+    cover: String(data.thumbnail_url || ""),
+    author: { unique_id: authorId, nickname: String(data.author_name || "") },
+    comment_count: 0,
+    _metadataSource: "TikTok public oEmbed",
+  };
+}
+
 async function scrapeTikTok(url) {
   const startTime = Date.now();
   // Time budget ketat agar fungsi selalu selesai sebelum batas 10 detik Vercel Hobby
@@ -599,43 +625,46 @@ async function scrapeTikTok(url) {
   let lastError = null;
   const stages = [];
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
+  const [detailResult, oembedResult] = await Promise.allSettled([
+    (async () => {
       const response = await fetch("https://www.tikwm.com/api/", {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept: "application/json",
+          Referer: "https://www.tikwm.com/",
         },
         body: new URLSearchParams({ url: cleanUrl }).toString(),
         signal: AbortSignal.timeout(4500),
       });
-
       const json = await safeReadJson(response);
-
-      if ((json.code === 0 || json.code === "0") && json.data) {
-        vData = json.data;
-        break;
+      if (!response.ok || (json.code !== 0 && json.code !== "0") || !json.data) {
+        throw new Error(json.msg || "TikWM tidak mengembalikan metadata video.");
       }
+      return json.data;
+    })(),
+    fetchTikTokOembed(cleanUrl),
+  ]);
 
-      lastError = new Error(json.msg || "Gagal mengambil informasi video.");
-    } catch (error) {
-      lastError = error;
-    }
-
-    if (attempt < 1) {
-      await sleep(350);
+  if (detailResult.status === "fulfilled") {
+    vData = detailResult.value;
+  } else {
+    lastError = detailResult.reason;
+    if (oembedResult.status === "fulfilled") {
+      vData = oembedResult.value;
+      stages.push({ stage: "metadata-fallback", status: "done", detail: "Metadata publik TikTok oEmbed dipakai; komentar mungkin tidak tersedia." });
     }
   }
 
   if (!vData) {
-    throw lastError || new Error("Video TikTok tidak bisa diakses.");
+    const fallbackError = oembedResult.status === "rejected" ? oembedResult.reason : lastError;
+    throw fallbackError || new Error("Video TikTok tidak bisa diakses melalui sumber publik.");
   }
 
   const author = vData.author || {};
-  const authorId = author.unique_id || "";
-  const videoId = String(vData.id || vData.aweme_id || "");
+  const authorId = author.unique_id || author.uniqueId || "";
+  const videoId = String(vData.id || vData.aweme_id || cleanUrl.match(/\/video\/(\d+)/)?.[1] || "");
 
   const canonicalUrl =
     authorId && videoId
