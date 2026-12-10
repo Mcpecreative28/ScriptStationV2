@@ -10,14 +10,9 @@ test("detects supported public social platform URLs", () => {
     ["https://www.facebook.com/watch/?v=123", "facebook"],
     ["https://x.com/editor/status/123", "x"],
     ["https://www.threads.net/@editor/post/abc", "threads"],
-    ["https://www.capcut.com/t/abc", "capcut"],
-    ["https://www.reddit.com/r/alightmotion/comments/abc/post", "reddit"],
-    ["https://t.me/public_channel/12", "telegram"],
-    ["https://www.pinterest.com/pin/123456/", "pinterest"],
     ["https://bsky.app/profile/editor.bsky.social/post/abc", "bluesky"],
     ["https://mastodon.social/@editor/123", "mastodon"],
     ["https://mastodon.online/@editor/123", "mastodon"],
-    ["https://www.linkedin.com/posts/editor_abc", "linkedin"],
     ["https://www.snapchat.com/spotlight/abc", "snapchat"],
     ["https://www.kwai.com/@editor/video/123", "kwai"],
     ["https://www.twitch.tv/editor", "twitch"],
@@ -26,6 +21,7 @@ test("detects supported public social platform URLs", () => {
   for (const [url, expected] of cases) assert.equal(detectPlatform(url), expected, url);
 });
 
-test("keeps unknown domains outside social platform routing", () => {
+test("keeps removed low-value platforms outside social platform routing", () => {
+  for (const url of ["https://www.capcut.com/t/abc", "https://www.reddit.com/r/test", "https://t.me/public_channel/12", "https://www.pinterest.com/pin/123", "https://www.linkedin.com/posts/editor_abc"]) assert.equal(detectPlatform(url), "general", url);
   assert.equal(detectPlatform("https://example.org/post/123"), "general");
 });
