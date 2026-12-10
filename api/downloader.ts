@@ -118,14 +118,9 @@ export default async function handler(
     return jsonError(res, 400, 'Resolusi tidak didukung.');
   }
 
-  if (platform === 'threads') {
-    const apiKey = process.env.THERESA_API_KEY;
-
-    if (!apiKey) {
-      console.error('THERESA_API_KEY belum diatur.');
-      return jsonError(res, 500, 'Konfigurasi provider Threads belum tersedia.');
-    }
-
+  // Prefer Theresa when configured; fall back to the shared provider when it is
+  // unavailable so Threads does not become a hard dependency on one secret.
+  if (platform === 'threads' && process.env.THERESA_API_KEY) {
     const endpoint = new URL(THERESA_URL);
     endpoint.searchParams.set('url', url);
 
@@ -134,9 +129,9 @@ export default async function handler(
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          'x-apikey': apiKey,
+          'x-apikey': process.env.THERESA_API_KEY,
         },
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(10000),
       });
 
       const raw = await upstream.text();
@@ -148,29 +143,18 @@ export default async function handler(
         data = { raw };
       }
 
-      if (!upstream.ok) {
-        console.error('Theresa Threads status:', upstream.status);
-        return res.status(502).json({
-          success: false,
-          message: 'Provider Threads gagal memproses tautan.',
-          upstreamStatus: upstream.status,
+      if (upstream.ok) {
+        return res.status(200).json({
+          success: true,
+          platform,
+          provider: 'theresa',
           data,
         });
       }
 
-      return res.status(200).json({
-        success: true,
-        platform,
-        provider: 'theresa',
-        data,
-      });
+      console.warn('Theresa Threads unavailable; trying fallback provider:', upstream.status);
     } catch (error) {
-      console.error('Theresa Threads error:', error);
-      return jsonError(
-        res,
-        502,
-        'Tidak dapat menghubungi provider Threads. Coba lagi nanti.',
-      );
+      console.warn('Theresa Threads unavailable; trying fallback provider:', error);
     }
   }
 
