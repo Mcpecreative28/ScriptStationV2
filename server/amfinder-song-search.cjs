@@ -465,6 +465,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
+  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
 
   const candidatesByPlatform = new Map(scanPriority.map((platform) => [
     platform,
