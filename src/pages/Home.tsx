@@ -416,7 +416,7 @@ export default function Home() {
   return (
     <Shell>
       <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
-        <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/[0.07] bg-white/[0.015] px-5 py-10 sm:px-9 sm:py-14 lg:px-12 lg:py-16">
+        <section className="ss-home-hero relative isolate overflow-hidden rounded-[2rem] border border-white/[0.09] bg-[#0d1119] px-5 py-9 shadow-[0_28px_90px_rgba(0,0,0,.22)] sm:px-9 sm:py-12 lg:px-12 lg:py-14">
           <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
             <div className="absolute -right-24 -top-28 h-72 w-72 rounded-full bg-white/[0.055] blur-[100px]" />
             <div className="absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-indigo-400/[0.045] blur-[100px]" />
@@ -431,7 +431,7 @@ export default function Home() {
                 <span>Open Developer Ecosystem</span>
               </div>
 
-              <h1 className="text-5xl font-semibold leading-[0.98] tracking-[-0.06em] sm:text-7xl lg:text-[5.5rem]">
+              <h1 className="max-w-3xl text-[clamp(2.8rem,8vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.065em]">
                 Build.
                 <br />
                 <span className="bg-gradient-to-r from-white via-zinc-300 to-zinc-600 bg-clip-text text-transparent">
@@ -445,10 +445,10 @@ export default function Home() {
                 developer dalam satu hub.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row">
+              <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   to="/scripts"
-                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-semibold text-black transition duration-300 hover:-translate-y-0.5 hover:bg-zinc-200 motion-reduce:transform-none motion-reduce:transition-none"
+                  className="group inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition duration-300 hover:-translate-y-0.5 hover:bg-zinc-200 motion-reduce:transform-none motion-reduce:transition-none min-[560px]:flex-none"
                 >
                   Explore Resources
                   <ArrowRight
@@ -459,7 +459,7 @@ export default function Home() {
 
                 <Link
                   to="/scripts/upload"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.035] px-5 py-3 text-sm font-semibold text-zinc-200 transition duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07] motion-reduce:transform-none motion-reduce:transition-none"
+                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-5 py-3 text-sm font-semibold text-zinc-200 transition duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07] motion-reduce:transform-none motion-reduce:transition-none min-[560px]:flex-none"
                 >
                   <Upload size={17} />
                   Upload Resource
@@ -467,7 +467,7 @@ export default function Home() {
 
                 <Link
                   to="/downloader"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-violet-300/15 bg-violet-300/[0.07] px-5 py-3 text-sm font-semibold text-violet-100 transition duration-300 hover:-translate-y-0.5 hover:border-violet-300/30 hover:bg-violet-300/[0.12] motion-reduce:transform-none motion-reduce:transition-none"
+                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-violet-300/15 bg-violet-300/[0.07] px-5 py-3 text-sm font-semibold text-violet-100 transition duration-300 hover:-translate-y-0.5 hover:border-violet-300/30 hover:bg-violet-300/[0.12] motion-reduce:transform-none motion-reduce:transition-none min-[560px]:flex-none"
                 >
                   <Download size={17} />
                   Downloader Hub
