@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   ArrowUpRight,
   Check,
@@ -80,29 +80,6 @@ type ApiResponse = {
   data?: FinderResult;
   result?: FinderResult;
 };
-
-const PROGRESS_PHASES = [
-  {
-    id: 'metadata',
-    title: 'Inisialisasi & Resolusi Sumber',
-    desc: 'Mengekstrak ID video kanonik, profil kreator, dan deskripsi utama.',
-  },
-  {
-    id: 'comments',
-    title: 'Paginasi Komentar Berkala',
-    desc: 'Memindai halaman komentar publik secara bertahap dengan proteksi jeda.',
-  },
-  {
-    id: 'replies',
-    title: 'Inspeksi Sub-Balasan & Thread',
-    desc: 'Menelusuri balasan pada komentar tersemat dan diskusi kata kunci preset.',
-  },
-  {
-    id: 'extraction',
-    title: 'Dekripsi Shortlink & Validasi XML/5MB',
-    desc: 'Membuka tautan pendek berlapis serta mendeteksi password dan rasio.',
-  },
-];
 
 function validUrl(value: string): boolean {
   try {
@@ -245,27 +222,9 @@ function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
 export default function AMFinder() {
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
-  const [activePhase, setActivePhase] = useState(0);
   const [error, setError] = useState('');
   const [result, setResult] = useState<FinderResult | null>(null);
   const [copied, setCopied] = useState('');
-
-  useEffect(() => {
-    if (!loading) {
-      setActivePhase(0);
-      return;
-    }
-
-    const timer1 = window.setTimeout(() => setActivePhase(1), 1600);
-    const timer2 = window.setTimeout(() => setActivePhase(2), 4200);
-    const timer3 = window.setTimeout(() => setActivePhase(3), 7800);
-
-    return () => {
-      window.clearTimeout(timer1);
-      window.clearTimeout(timer2);
-      window.clearTimeout(timer3);
-    };
-  }, [loading]);
 
   async function copyText(value: string, id: string) {
     try {
@@ -510,66 +469,20 @@ export default function AMFinder() {
             </div>
           </section>
 
-          {/* Panel Progres Analisis Bertahap (Tampil Saat Loading) */}
+          {/* Status request; no simulated scan stages. */}
           {loading && (
             <section
               aria-live="polite"
-              className="mt-8 rounded-[26px] border border-[#8effb2]/25 bg-[linear-gradient(145deg,rgba(15,43,25,0.72),rgba(5,16,9,0.88))] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur-2xl"
+              className="mt-8 flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.035] p-5"
             >
-              <div className="flex flex-col justify-between gap-3 border-b border-[#8effb2]/15 pb-4 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#6bff9c]/35 bg-[#123820] text-[#6bff9c]">
-                    <LoaderCircle size={20} className="animate-spin" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-semibold text-white">
-                      Menganalisis Sumber Secara Bertahap
-                    </h2>
-                    <p className="text-xs text-[#9ed4ae]/75">
-                      Harap tunggu, sistem sedang mengekstrak seluruh komentar dan balasan.
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center self-start rounded-full border border-[#6bff9c]/30 bg-[#143d23]/80 px-3 py-1 font-mono text-xs font-semibold text-[#8affb0] sm:self-auto">
-                  Tahap {activePhase + 1} / {PROGRESS_PHASES.length}
-                </span>
-              </div>
-
-              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {PROGRESS_PHASES.map((phase, idx) => {
-                  const isDone = idx < activePhase;
-                  const isCurrent = idx === activePhase;
-
-                  return (
-                    <div
-                      key={phase.id}
-                      className={`rounded-2xl border p-4 transition-all duration-300 ${
-                        isCurrent
-                          ? 'border-[#5eff93]/55 bg-[#143d23]/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                          : isDone
-                            ? 'border-[#8effb2]/25 bg-[#0c2616]/65'
-                            : 'border-white/10 bg-[#07140b]/45 opacity-55'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-bold text-[#7dff9f]">
-                          0{idx + 1}
-                        </span>
-                        {isDone ? (
-                          <CheckCircle2 size={16} className="text-[#49ff85]" />
-                        ) : isCurrent ? (
-                          <LoaderCircle size={16} className="animate-spin text-[#6bff9c]" />
-                        ) : null}
-                      </div>
-                      <h3 className="mt-2 text-xs font-semibold text-white">
-                        {phase.title}
-                      </h3>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#a8dbb7]/70">
-                        {phase.desc}
-                      </p>
-                    </div>
-                  );
-                })}
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-violet-200">
+                <LoaderCircle size={21} className="animate-spin" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-white">Memindai sumber</h2>
+                <p className="mt-1 text-xs leading-5 text-zinc-400">
+                  Menunggu hasil dari provider. Waktu proses bergantung pada sumber dan akses komentar publik.
+                </p>
               </div>
             </section>
           )}
