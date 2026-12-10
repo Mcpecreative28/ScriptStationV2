@@ -226,7 +226,7 @@ async function searchTikTokVideos(query) {
       "Sec-Fetch-Site": "same-origin",
     },
     redirect: "follow",
-    signal: AbortSignal.timeout(8500),
+    signal: AbortSignal.timeout(6500),
   });
   if (!response.ok) throw new Error("TikTok public search HTTP " + response.status);
   const html = await response.text();
@@ -478,13 +478,20 @@ async function searchSongPresets(song, platforms, scanVideo) {
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
-  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "telegram", "facebook", "x", "threads", "reddit", "pinterest", "mastodon", "capcut", "linkedin", "kwai", "snapchat", "twitch", "vimeo"];
+  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "telegram", "mastodon", "x", "facebook", "threads", "reddit", "pinterest", "capcut", "linkedin", "kwai", "snapchat", "twitch", "vimeo"];
+  const candidatesByPlatform = new Map(scanPriority.map((platform) => [
+    platform,
+    eligibleSources.filter((source) => source.platformId === platform),
+  ]));
   const scanCandidates = [];
-  for (const platform of scanPriority) {
-    const perPlatformLimit = platform === "tiktok" ? 4 : platform === "youtube" ? 3 : platform === "instagram" ? 2 : 1;
-    scanCandidates.push(...eligibleSources.filter((source) => source.platformId === platform).slice(0, perPlatformLimit));
+  const maxPerPlatform = Math.max(1, ...[...candidatesByPlatform.values()].map((items) => items.length));
+  for (let rank = 0; rank < maxPerPlatform; rank++) {
+    for (const platform of scanPriority) {
+      const candidate = candidatesByPlatform.get(platform)?.[rank];
+      if (candidate) scanCandidates.push(candidate);
+    }
   }
-  const selectedScanCandidates = scanCandidates.slice(0, 8);
+  const selectedScanCandidates = scanCandidates.slice(0, 10);
   const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
