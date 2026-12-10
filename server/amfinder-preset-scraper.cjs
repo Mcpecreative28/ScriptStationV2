@@ -1575,7 +1575,7 @@ async function scrapeBluesky(url) {
     creator: "Kyno",
     result: {
       found, totalPresets: presetLinks.length, platform: "bluesky", author: "@" + author, videoUrl: url,
-      video: { url, title: root.record?.text || "Bluesky post", stats: { likes: root.likeCount || 0, comments: replies } },
+      video: { url, title: root.record?.text || "Bluesky post", stats: { likes: root.likeCount || 0, comments: comments + replies } },
       scan: { comments, replies, incomplete: false, stages: [
         { stage: "metadata", status: "done", detail: "Post publik dan metadata author berhasil dibaca melalui AT Protocol." },
         { stage: "comments", status: "done", detail: comments + " komentar dan " + replies + " balasan thread publik diperiksa." },
