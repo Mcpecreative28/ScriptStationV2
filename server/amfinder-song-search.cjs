@@ -27,10 +27,10 @@ const PLATFORM_LABELS = {
 const PLATFORM_CAPABILITIES = {
   tiktok: { search: "direct + web index", scan: "metadata + komentar publik (best effort)", level: "deep" },
   youtube: { search: "direct + web index", scan: "metadata + komentar publik", level: "deep" },
-  instagram: { search: "web index", scan: "caption + embed; komentar parsial", level: "partial" },
-  facebook: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  instagram: { search: "web index", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
+  facebook: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
   x: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
-  threads: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  threads: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
   capcut: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   reddit: { search: "web index", scan: "post + komentar publik bila tersedia", level: "partial" },
   telegram: { search: "web index", scan: "preview channel publik", level: "partial" },
