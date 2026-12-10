@@ -234,3 +234,9 @@ input::placeholder, textarea::placeholder { color: #707b8e; opacity: 1; }
 .ss-amfinder-page [class*="focus:border-[#6bff9c]"]:focus {
   border-color: var(--ss-accent-strong) !important;
 }
+
+.ss-shell {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(99, 102, 241, .12), transparent 42rem),
+    var(--ss-bg) !important;
+}
