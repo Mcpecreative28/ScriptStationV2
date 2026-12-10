@@ -16,7 +16,7 @@ const PLATFORMS: { id: Platform; label: string; group: string }[] = [
 const SUGGESTIONS = ['Those Eyes', 'Memory Reboot', 'Merry Christmas', 'Another Love'];
 type Discovery = {
   song: string; hashtags: string[]; queried: string[];
-  platformCapabilities?: Array<{ id: string; label: string; search: string; scan: string; level: 'deep' | 'partial' | 'metadata'; searchStatus: 'unavailable' | 'results' | 'no-results' }>;
+  platformCapabilities?: Array<{ id: string; label: string; search: string; scan: string; level: 'deep' | 'partial' | 'metadata'; searchStatus: 'unavailable' | 'results' | 'no-results'; scanStatus?: 'failed' | 'scanned' | 'candidate-only' | 'no-candidate' }>;
   sources: Array<{ title: string; url: string; description: string; platform: string }>;
   videos: Array<{ title: string; url: string; platform: string; author?: string; cover?: string; stats?: { views?: number; likes?: number; comments?: number }; comments: number; replies: number; presetCount: number; message?: string; evidence?: string[] }>;
   presetLinks: Array<{ url: string; type?: string; title?: string; password?: string; size?: string; ratio?: string; sourceUrl?: string; platform?: string }>;
@@ -94,6 +94,7 @@ export default function AmSongDiscovery() {
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{data.platformCapabilities.map((item) => <div key={item.id} className="min-w-0 rounded-lg border border-white/[.06] bg-white/[.018] p-3">
           <div className="flex items-center justify-between gap-2"><span className="truncate text-[11px] font-semibold text-zinc-200">{item.label}</span><span className={`shrink-0 rounded-full px-2 py-1 text-[8px] font-semibold uppercase tracking-wider ${item.searchStatus === 'results' ? 'bg-emerald-400/10 text-emerald-200' : item.searchStatus === 'unavailable' ? 'bg-amber-300/10 text-amber-200' : 'bg-white/[.05] text-zinc-500'}`}>{item.searchStatus === 'results' ? 'Results' : item.searchStatus === 'unavailable' ? 'Unavailable' : 'No result'}</span></div>
           <p className="mt-2 text-[9px] leading-4 text-zinc-500">{item.search}</p><p className="mt-1 text-[9px] leading-4 text-zinc-600">{item.scan}</p>
+          <p className="mt-2 text-[8px] font-semibold uppercase tracking-wider text-zinc-500">Scan: {item.scanStatus === 'scanned' ? 'completed' : item.scanStatus === 'failed' ? 'failed' : item.scanStatus === 'candidate-only' ? 'queued / limit' : 'no candidate'}</p>
         </div>)}</div>
       </section> : null}
       {data.scan?.failures?.length ? <details className="mt-4 rounded-xl border border-amber-300/15 bg-amber-300/[.035] p-3"><summary className="cursor-pointer text-[11px] font-medium text-amber-100">Detail {data.scan.failures.length} kegagalan pemindaian</summary><div className="mt-3 space-y-2">{data.scan.failures.map((failure, index) => <div key={failure.url + index} className="border-t border-white/[.06] pt-2"><p className="text-[10px] text-zinc-300">{failure.platform}</p><p className="mt-1 break-words text-[10px] text-zinc-500">{failure.error}</p></div>)}</div></details> : null}
