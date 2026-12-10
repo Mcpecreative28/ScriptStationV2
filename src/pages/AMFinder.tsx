@@ -132,18 +132,18 @@ function formatCompactNumber(num?: number): string {
  */
 function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
   return (
-    <div className="relative flex h-20 w-20 items-center justify-center">
+    <div className="relative flex h-14 w-14 items-center justify-center">
       <div
         className={`absolute inset-0 rounded-[26px] bg-gradient-to-br from-[#39ff78]/30 via-[#0b8a39]/15 to-transparent blur-xl transition-opacity duration-700 ${
           active ? 'opacity-100 scale-110' : 'opacity-65'
         }`}
       />
-      <div className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[24px] border border-[#8effb2]/35 bg-[linear-gradient(135deg,rgba(46,245,109,0.20),rgba(6,38,18,0.65))] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(20,235,95,0.2),0_18px_45px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+      <div className="relative flex h-[54px] w-[54px] items-center justify-center rounded-[24px] border border-[#8effb2]/35 bg-[linear-gradient(135deg,rgba(46,245,109,0.20),rgba(6,38,18,0.65))] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(20,235,95,0.2),0_18px_45px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
         <svg
           viewBox="0 0 64 64"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="h-11 w-11"
+          className="h-9 w-9"
           aria-hidden="true"
         >
           <defs>
@@ -344,14 +344,14 @@ export default function AMFinder() {
 
   return (
     <Shell>
-      <main className="ss-feature-page ss-amfinder-page min-h-screen px-4 pb-24 pt-28 sm:px-7 lg:px-10">
-        <div className="mx-auto max-w-6xl">
-          <header className="grid gap-8 border-b border-white/10 pb-9 lg:grid-cols-[1fr_330px] lg:items-end">
-            <div><div className="mb-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]"><span className="grid h-9 w-9 place-items-center rounded-xl border border-[#c6df75]/25 bg-[#c6df75]/10"><Layers size={17}/></span> Media intelligence / 01</div><h1 className="max-w-3xl text-4xl font-semibold leading-[1.04] tracking-[-.055em] text-white sm:text-6xl">Temukan preset yang tersembunyi di <span className="text-[#c6df75]">balik video.</span></h1><p className="mt-5 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">AM Finder menelusuri tautan publik pada deskripsi, komentar, dan balasan video untuk menemukan preset Alight Motion.</p></div>
+      <main className="ss-feature-page ss-amfinder-page min-h-screen px-4 pb-24 pt-24 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <header className="grid gap-5 border-b border-white/10 pb-7 lg:grid-cols-[1fr_330px] lg:items-end">
+            <div><div className="mb-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]"><span className="grid h-9 w-9 place-items-center rounded-xl border border-[#c6df75]/25 bg-[#c6df75]/10"><Layers size={17}/></span> Media intelligence / 01</div><h1 className="max-w-3xl text-3xl font-semibold leading-[1.06] tracking-[-.05em] text-white sm:text-5xl">Temukan preset yang tersembunyi di <span className="text-[#c6df75]">balik video.</span></h1><p className="mt-5 max-w-xl text-sm leading-6 text-zinc-400 sm:text-base">AM Finder menelusuri tautan publik pada deskripsi, komentar, dan balasan video untuk menemukan preset Alight Motion.</p></div>
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10"><div className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Format</p><p className="mt-2 text-sm font-semibold text-white">5MB / XML</p></div><div className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Mode</p><p className="mt-2 text-sm font-semibold text-white">Deep scan</p></div><div className="col-span-2 flex items-center gap-2 bg-[#151b18] px-4 py-3 text-xs text-zinc-400"><ShieldCheck size={14} className="text-[#c6df75]"/> Hanya tautan publik yang dapat diakses</div></div>
           </header>
           <AmSongDiscovery />
-          <section className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <section className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151b18]">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Source inspector</p><h2 className="mt-1 text-base font-semibold text-white">Masukkan tautan sumber</h2></div><AmFinderLensEmblem active={loading}/></div>
               <form onSubmit={handleSearch} className="p-5 sm:p-6"><label htmlFor="amfinder-url" className="mb-2 block text-xs font-medium text-zinc-300">URL video atau tautan preset</label><div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Link2 size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="amfinder-url" type="url" value={url} onChange={(event)=>setUrl(event.target.value)} placeholder="https://www.tiktok.com/..." autoComplete="url" className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0d1111] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div><button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-5 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] disabled:cursor-not-allowed disabled:opacity-60">{loading?<LoaderCircle size={17} className="animate-spin"/>:<Sparkles size={17}/>} {loading?'Memindai...':'Analisis sumber'} {!loading&&<ArrowUpRight size={16}/>}</button></div><div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-zinc-500"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Deskripsi video</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Komentar & balasan</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Shortlink publik</span></div></form>
