@@ -373,7 +373,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 6);
   const otherCandidates = eligibleSources.filter((source) => source.platformId !== "youtube");
   const scanCandidates = [...youtubeCandidates, ...otherCandidates].slice(0, 12);
-  const scans = await mapConcurrent(scanCandidates, 2, async (source) => {
+  const scans = await mapConcurrent(scanCandidates, 3, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
     return { source, result: response.result };
