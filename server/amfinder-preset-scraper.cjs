@@ -927,6 +927,8 @@ async function scrapeTikTok(url) {
   });
 
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, RESOLVE_DEADLINE_MS);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const evidenceSources = [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))];
   const found = presetLinks.length > 0;
 
   stages.push({
@@ -967,6 +969,8 @@ async function scrapeTikTok(url) {
         stages,
       },
       presetLinks,
+      presetHashtags,
+      evidenceSources,
       otherLinks: otherLinks.length ? otherLinks : undefined,
       message: found
         ? `Ditemukan ${presetLinks.length} preset dari ${commentCount} komentar dan ${replyCount} balasan.`
@@ -1350,6 +1354,8 @@ async function scrapeInstagram(url) {
   }
 
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, startTime + 9000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const evidenceSources = [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))];
   const found = presetLinks.length > 0;
 
   stages.push({
@@ -1385,6 +1391,8 @@ async function scrapeInstagram(url) {
         stages,
       },
       presetLinks,
+      presetHashtags,
+      evidenceSources,
       message: found
         ? `Berhasil menemukan ${presetLinks.length} preset Alight Motion dari Instagram.`
         : igComments > 0
