@@ -45,6 +45,37 @@ function parseBingRss(xml, platform) {
   }
   return output;
 }
+
+function collectInnertubeVideos(payload, query) {
+  const found = [], seen = new Set();
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { for (const item of value) visit(item); return; }
+    const renderer = value.videoRenderer || value.richItemRenderer?.content?.videoRenderer || value.compactVideoRenderer;
+    if (renderer?.videoId && !seen.has(renderer.videoId)) {
+      seen.add(renderer.videoId);
+      const title = (renderer.title?.runs || []).map((run) => run.text || "").join("") || renderer.title?.simpleText || query;
+      const author = (renderer.ownerText?.runs || renderer.shortBylineText?.runs || []).map((run) => run.text || "").join("");
+      const thumbnails = renderer.thumbnail?.thumbnails || [];
+      found.push({ title, url: "https://www.youtube.com/watch?v=" + renderer.videoId, description: "", platform: "YouTube", platformId: "youtube", author, cover: thumbnails.at(-1)?.url || "", discoverySource: "YouTube public search" });
+    }
+    for (const [key, child] of Object.entries(value)) if (!["videoRenderer", "richItemRenderer", "compactVideoRenderer"].includes(key)) visit(child);
+  };
+  visit(payload);
+  return found;
+}
+
+async function searchYouTubeVideos(query) {
+  const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36", Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/" },
+    body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } }, query }),
+    signal: AbortSignal.timeout(6500),
+  });
+  if (!response.ok) throw new Error("YouTube search HTTP " + response.status);
+  return collectInnertubeVideos(await response.json(), query);
+}
+
 function slugifySong(value) {
   return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
