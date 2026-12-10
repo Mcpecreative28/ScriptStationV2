@@ -146,3 +146,109 @@ select option { color: var(--ss-text); background: #111722; }
     transition-duration: .01ms !important;
   }
 }
+
+/* Feature-page visual system: shared surfaces, spacing and touch targets. */
+.ss-anime-page {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(99,102,241,.12), transparent 38rem),
+    #080a0f !important;
+  color: var(--ss-text);
+}
+.ss-anime-page main { padding-top: max(7.25rem, calc(6rem + env(safe-area-inset-top))); }
+.ss-anime-page main > section,
+.ss-anime-page main > div > section {
+  border-color: var(--ss-border) !important;
+  border-radius: 20px;
+}
+.ss-anime-page [class*="bg-[#070709]"],
+.ss-anime-page [class*="bg-[#0b0b0f]"],
+.ss-anime-page [class*="bg-[#0c0c10]"] {
+  background-color: var(--ss-surface) !important;
+}
+.ss-anime-page [class*="border-white/15"],
+.ss-anime-page [class*="border-white/20"] {
+  border-color: var(--ss-border) !important;
+}
+.ss-anime-page input,
+.ss-anime-page select {
+  min-width: 0;
+  border-radius: 10px;
+}
+.ss-anime-page button,
+.ss-anime-page a {
+  border-radius: 10px;
+}
+.ss-anime-page nav[aria-label="Navigasi Anime"] {
+  padding-bottom: env(safe-area-inset-bottom);
+  border-color: var(--ss-border);
+  background: rgba(10,13,19,.94);
+  box-shadow: 0 -12px 36px rgba(0,0,0,.24);
+  backdrop-filter: blur(18px);
+}
+.ss-anime-page nav[aria-label="Navigasi Anime"] button[aria-current="page"],
+.ss-anime-page nav[aria-label="Navigasi Anime"] button:focus-visible {
+  background: rgba(165,180,252,.1);
+  color: #c7d2fe;
+}
+.ss-anime-page img { border-radius: 10px; }
+.ss-anime-page iframe { background: #05070b; }
+
+.ss-aniwan-page {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(99,102,241,.12), transparent 42rem),
+    #080a0f !important;
+}
+.ss-aniwan-page main { padding-top: max(7.25rem, calc(6rem + env(safe-area-inset-top))); }
+.ss-aniwan-page [class*="rounded-[26px]"],
+.ss-aniwan-page [class*="rounded-[22px]"],
+.ss-aniwan-page [class*="rounded-[24px]"] {
+  border-color: var(--ss-border) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018)) !important;
+  box-shadow: 0 18px 48px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.04) !important;
+}
+.ss-aniwan-page [class*="bg-teal-"],
+.ss-aniwan-page [class*="bg-cyan-"],
+.ss-aniwan-page [class*="bg-emerald-"] {
+  background-color: rgba(165,180,252,.1) !important;
+}
+.ss-aniwan-page nav[aria-label="Navigasi Utama AniWanTV"] {
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(10,13,19,.94);
+  border-color: var(--ss-border);
+  box-shadow: 0 -12px 36px rgba(0,0,0,.24);
+}
+.ss-aniwan-page nav[aria-label="Navigasi Utama AniWanTV"] button {
+  min-height: 52px;
+  border-radius: 12px;
+}
+.ss-aniwan-page img { border-radius: 10px; }
+
+.ss-amfinder-page {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(99,102,241,.13), transparent 40rem),
+    #080a0f !important;
+}
+.ss-amfinder-page [class~="rounded-[28px]"],
+.ss-amfinder-page [class~="rounded-[26px]"],
+.ss-amfinder-page [class~="rounded-[24px]"] {
+  border-color: var(--ss-border-strong) !important;
+  background: linear-gradient(145deg, rgba(255,255,255,.06), rgba(255,255,255,.018)) !important;
+  box-shadow: 0 20px 52px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.05) !important;
+}
+.ss-amfinder-page input {
+  border-color: var(--ss-border-strong);
+  border-radius: 12px;
+}
+.ss-amfinder-page button,
+.ss-amfinder-page a { border-radius: 11px; }
+
+@media (max-width: 640px) {
+  .ss-anime-page main,
+  .ss-aniwan-page main { padding-top: max(6.75rem, calc(5.75rem + env(safe-area-inset-top))); }
+  .ss-anime-page nav[aria-label="Navigasi Anime"] button,
+  .ss-aniwan-page nav[aria-label="Navigasi Utama AniWanTV"] button {
+    min-height: 56px;
+    padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+  }
+}
+
