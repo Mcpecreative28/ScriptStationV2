@@ -1,0 +1,54 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { VoratoonClient } = require("./aniwantv.cjs");
+
+function makeFlightHtml(data) {
+  const flightRow = `0:${JSON.stringify(data)}`;
+  const payload = JSON.stringify([1, flightRow]);
+  return `<!doctype html><html><body><script>self.__next_f.push(${payload})</script></body></html>`;
+}
+
+test("extracts browse results from Next.js Flight chunks", () => {
+  const expected = {
+    series: [{ id: "series-1", data: { slug: "sample", title: "Sample" } }],
+    seriesMeta: { page: 1, lastPage: 4 },
+  };
+
+  const actual = VoratoonClient.extractInitialData(makeFlightHtml(expected));
+
+  assert.deepEqual(actual, expected);
+});
+
+test("extracts nested series and chapter payloads", () => {
+  const expected = {
+    series: [{ id: "series-2", data: { slug: "reader", title: "Reader" } }],
+    chapters: [{ data: { index: 12 } }],
+    chapter: { id: "chapter-12", data: { images: ["https://cdn.example.test/1.jpg"] } },
+  };
+
+  const actual = VoratoonClient.extractInitialData(
+    makeFlightHtml({ props: { pageProps: { initialData: expected } } })
+  );
+
+  assert.deepEqual(actual, expected);
+});
+
+test("supports pages-router hydration payloads", () => {
+  const expected = {
+    series: [{ id: "series-3", data: { slug: "legacy", title: "Legacy" } }],
+    seriesMeta: { page: 1, lastPage: 1 },
+  };
+
+  const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
+    props: { pageProps: expected },
+  })}</script>`;
+
+  assert.deepEqual(VoratoonClient.extractInitialData(html), expected);
+});
+
+test("returns null for unrelated HTML", () => {
+  assert.equal(
+    VoratoonClient.extractInitialData("<html><body>Nothing to parse</body></html>"),
+    null
+  );
+});
