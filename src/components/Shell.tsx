@@ -60,6 +60,13 @@ export default function Shell({ children }: { children: ReactNode }) {
         })}
       </aside>
 
+      <nav className="ss-mobile-nav" aria-label="Navigasi cepat">
+        {workspaceLinks.filter(({ href }) => ['/', '/scripts', '/search', '/rooms', '/marketplace'].includes(href)).map(({ label, href, icon: Icon }) => {
+          const active = href === '/' ? location.pathname === '/' : location.pathname === href || location.pathname.startsWith(`${href}/`);
+          return <Link key={href} to={href} aria-label={label} aria-current={active ? 'page' : undefined}><Icon size={18} strokeWidth={active ? 2.3 : 1.8} /><span>{label}</span></Link>;
+        })}
+      </nav>
+
       <div className="relative flex-1">{children}</div>
 
       <footer className="mt-16 border-t border-white/[0.07]">
