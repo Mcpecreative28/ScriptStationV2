@@ -263,7 +263,7 @@ async function searchBlueskyPosts(query) {
 async function searchBingCandidates(song, platform) {
   const baseQueries = buildPlatformQueries(song, platform);
   const discoveryQueries = buildDiscoveryQueries(song, platform);
-  const queries = [...new Set([baseQueries[0], baseQueries[1], discoveryQueries[0]])].filter(Boolean).slice(0, 3);
+  const queries = [...new Set([discoveryQueries[0], baseQueries[1]])].filter(Boolean).slice(0, 2);
   const results = await Promise.allSettled(queries.map(async (query) => {
     const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
     const response = await fetch(url, {
@@ -484,7 +484,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
     const perPlatformLimit = platform === "tiktok" ? 4 : platform === "youtube" ? 3 : platform === "instagram" ? 2 : 1;
     scanCandidates.push(...eligibleSources.filter((source) => source.platformId === platform).slice(0, perPlatformLimit));
   }
-  const selectedScanCandidates = scanCandidates.slice(0, 12);
+  const selectedScanCandidates = scanCandidates.slice(0, 8);
   const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
@@ -540,7 +540,18 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const channelLinks = [...linkMap.values()].filter((link) => link.label === "WhatsApp");
   return {
     song: String(song).trim(), hashtags: tags, queried: selected.map((platform) => PLATFORM_LABELS[platform]),
-    platformCapabilities: selected.map((platform) => ({ id: platform, label: PLATFORM_LABELS[platform], ...PLATFORM_CAPABILITIES[platform], searchStatus: failed.includes(platform) ? "unavailable" : sources.some((source) => source.platformId === platform) ? "results" : "no-results" })),
+    platformCapabilities: selected.map((platform) => {
+      const hasCandidate = sources.some((source) => source.platformId === platform);
+      const wasScanned = selectedScanCandidates.some((source) => source.platformId === platform);
+      const scanFailed = scanFailures.some((failure) => failure.platform === PLATFORM_LABELS[platform]);
+      return {
+        id: platform,
+        label: PLATFORM_LABELS[platform],
+        ...PLATFORM_CAPABILITIES[platform],
+        searchStatus: failed.includes(platform) ? "unavailable" : hasCandidate ? "results" : "no-results",
+        scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
+      };
+    }),
     sources: uniqueSources, videos: videoReports, scan: { candidates: selectedScanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
     channelLinks, otherLinks: [...linkMap.values()].filter((link) => link.label !== "WhatsApp"),
     warnings: [...warnings, "Hasil berasal dari indeks web publik dan video publik yang berhasil dipindai. Bio/komentar yang tidak diindeks atau dibatasi platform tidak dijamin muncul."],
