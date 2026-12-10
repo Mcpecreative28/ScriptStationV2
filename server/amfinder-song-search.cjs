@@ -65,6 +65,38 @@ function collectInnertubeVideos(payload, query) {
   return found;
 }
 
+function buildDiscoveryQueries(song, platform) {
+  const { clean, words } = normalizeSearchTerms(song);
+  const phrase = clean.replace(/["\\]/g, " ").trim();
+  const partial = words.join(" ");
+  const suffixes = platform === "youtube"
+    ? ["alight motion preset", "alight motion edit", "AM preset XML", "preset lyrics edit"]
+    : ["alight motion preset", "preset AM", "XML preset", "edit preset"];
+  return [...new Set([
+    ...suffixes.map((suffix) => phrase + " " + suffix),
+    partial + " alight motion preset",
+  ])].filter((value) => value.length >= 3).slice(0, 5);
+}
+
+function scoreCandidateRelevance(candidate, song, platform) {
+  const text = [candidate?.title, candidate?.description, candidate?.author].filter(Boolean).join(" ").toLowerCase();
+  const { words } = normalizeSearchTerms(song);
+  const meaningful = words.filter((word) => word.length >= 3);
+  const matched = meaningful.filter((word) => text.includes(word)).length;
+  const songScore = meaningful.length ? matched / meaningful.length : 0;
+  const presetTerms = ["alight motion", "alightmotion", "preset", "xml", "am edit", "amedit", "shake", "velocity", "transition", "qr"];
+  const presetScore = presetTerms.reduce((sum, term) => sum + (text.includes(term) ? 1 : 0), 0);
+  const sourceBonus = candidate?.discoverySource?.includes("public search") ? 0.25 : 0;
+  const platformBonus = candidate?.platformId === platform ? 0.1 : 0;
+  return songScore * 5 + Math.min(presetScore, 4) * 0.55 + sourceBonus + platformBonus;
+}
+
+function rankCandidates(candidates, song, platform) {
+  return [...candidates].sort((a, b) =>
+    scoreCandidateRelevance(b, song, platform) - scoreCandidateRelevance(a, song, platform)
+  );
+}
+
 async function searchYouTubeVideos(query) {
   const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
     method: "POST",
@@ -172,7 +204,7 @@ async function searchTikTokVideos(query) {
 }
 
 async function searchBingCandidates(song, platform) {
-  const queries = buildPlatformQueries(song, platform);
+  const queries = [...new Set([...buildPlatformQueries(song, platform), ...buildDiscoveryQueries(song, platform)])];
   const results = await Promise.allSettled(queries.map(async (query) => {
     const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
     const response = await fetch(url, {
@@ -196,21 +228,23 @@ async function searchBingCandidates(song, platform) {
 
 async function discoverPlatformCandidates(song, platform) {
   if (platform !== "youtube" && platform !== "tiktok") return searchBingCandidates(song, platform);
-  const directSearch = platform === "youtube" ? searchYouTubeVideos : searchTikTokVideos;
-  const [direct, indexed] = await Promise.allSettled([
-    directSearch(song),
-    searchBingCandidates(song, platform),
+  const queries = buildDiscoveryQueries(song, platform).slice(0, platform === "tiktok" ? 3 : 4);
+  const directSearches = queries.map((query) => (platform === "youtube" ? searchYouTubeVideos(query) : searchTikTokVideos(query)));
+  const [direct, indexed] = await Promise.all([
+    Promise.allSettled(directSearches),
+    searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
   ]);
   const results = [
-    ...(direct.status === "fulfilled" ? direct.value : []),
+    ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
     ...(indexed.status === "fulfilled" ? indexed.value : []),
   ];
   if (!results.length) {
-    const errors = [direct, indexed].filter((item) => item.status === "rejected")
+    const errors = [...direct, indexed].filter((item) => item.status === "rejected")
       .map((item) => item.reason?.message || "Discovery gagal");
     throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
   }
-  return [...new Map(results.map((item) => [item.url, item])).values()];
+  const unique = [...new Map(results.map((item) => [item.url, item])).values()];
+  return rankCandidates(unique, song, platform);
 }
 
 function slugifySong(value) {
@@ -366,13 +400,16 @@ async function searchSongPresets(song, platforms, scanVideo) {
     if (entry.status === "fulfilled") sources.push(...entry.value);
     else { failed.push(selected[index]); warnings.push(PLATFORM_LABELS[selected[index]] + ": indeks publik tidak merespons."); }
   });
-  const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()].slice(0, 30);
+  const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()]
+    .sort((a, b) => scoreCandidateRelevance(b, song, b.platformId) - scoreCandidateRelevance(a, song, a.platformId))
+    .slice(0, 40);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId));
-  const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 6);
-  const otherCandidates = eligibleSources.filter((source) => source.platformId !== "youtube");
-  const scanCandidates = [...youtubeCandidates, ...otherCandidates].slice(0, 12);
+  const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 4);
+  const tiktokCandidates = eligibleSources.filter((source) => source.platformId === "tiktok").slice(0, 8);
+  const otherCandidates = eligibleSources.filter((source) => !["youtube", "tiktok"].includes(source.platformId));
+  const scanCandidates = [...tiktokCandidates, ...youtubeCandidates, ...otherCandidates].slice(0, 12);
   const scans = await mapConcurrent(scanCandidates, 3, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
@@ -439,4 +476,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, discoverPlatformCandidates, classifyLink, searchSongPresets };
