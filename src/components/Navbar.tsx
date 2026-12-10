@@ -19,8 +19,7 @@ import {
   MessageCircle,
   Tv,
 } from 'lucide-react';
-import { getIdTokenResult, onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import type { User } from 'firebase/auth';
 
 type NavItem = {
   label: string;
@@ -56,19 +55,41 @@ export default function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      setIsAdmin(false);
-      if (!currentUser) return;
+    let active = true;
+    let unsubscribe = () => {};
+
+    void (async () => {
       try {
-        const token = await getIdTokenResult(currentUser, true);
-        setIsAdmin(token.claims.admin === true);
+        const [{ auth }, { getIdTokenResult, onAuthStateChanged }] =
+          await Promise.all([
+            import('../lib/firebase-auth'),
+            import('firebase/auth'),
+          ]);
+
+        if (!active || !auth) return;
+
+        unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+          if (!active) return;
+          setUser(currentUser);
+          setIsAdmin(false);
+          if (!currentUser) return;
+
+          try {
+            const token = await getIdTokenResult(currentUser, true);
+            if (active) setIsAdmin(token.claims.admin === true);
+          } catch (error) {
+            console.error('NAVBAR_CLAIM_ERROR:', error);
+          }
+        });
       } catch (error) {
-        console.error('NAVBAR_CLAIM_ERROR:', error);
+        console.error('NAVBAR_AUTH_INIT_ERROR:', error);
       }
-    });
-    return unsubscribe;
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -85,9 +106,16 @@ export default function Navbar() {
   }, [menuOpen]);
 
   async function handleLogout() {
-    if (!auth) return;
     try {
       setLoggingOut(true);
+      const [{ auth }, { signOut }] = await Promise.all([
+        import('../lib/firebase-auth'),
+        import('firebase/auth'),
+      ]);
+      if (!auth) {
+        setLoggingOut(false);
+        return;
+      }
       await signOut(auth);
       setMenuOpen(false);
       navigate('/', { replace: true });
@@ -102,8 +130,8 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-4 sm:pt-4">
-        <div className="mx-auto flex w-full max-w-[1500px] items-center gap-2 rounded-2xl border border-white/[0.11] bg-[#101014]/90 p-2 shadow-2xl shadow-black/25 backdrop-blur-2xl sm:gap-3 sm:rounded-[22px] sm:px-3 sm:py-2.5">
+      <header className="ss-navbar fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-4 sm:pt-4">
+        <div className="mx-auto flex w-full max-w-[1500px] items-center gap-2 rounded-[20px] border border-white/[0.12] bg-[#0c0f16]/90 p-2 shadow-[0_14px_44px_rgba(0,0,0,.3)] backdrop-blur-2xl sm:gap-3 sm:rounded-[22px] sm:px-3 sm:py-2.5">
           <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5" aria-label="ScriptStationV2 home">
             <img src="/scriptstation-v2.svg" alt="ScriptStationV2" className="h-9 w-9 shrink-0 rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl" />
             <span className="hidden whitespace-nowrap text-base font-bold tracking-tight text-white sm:inline sm:text-lg">
@@ -112,7 +140,7 @@ export default function Navbar() {
             <span className="text-sm font-bold tracking-tight text-white sm:hidden">ScriptStation<span className="text-violet-300">V2</span></span>
           </Link>
 
-          <nav className="ml-auto hidden min-w-0 flex-1 items-center justify-center gap-0.5 xl:flex">
+          <nav className="ml-auto hidden min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto scrollbar 2xl:flex">
             {mainNav.map((item) => {
               const Icon = item.icon;
               const active = isActivePath(location.pathname, item.href);
@@ -132,7 +160,7 @@ export default function Navbar() {
             })}
           </nav>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-1.5 xl:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-1.5 22xl:flex">
             {user ? (
               <>
                 <Link to="/dashboard" title="Dashboard" className="inline-flex max-w-36 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2.5 py-2 text-xs text-zinc-300 transition hover:bg-white/[0.08]">
@@ -156,14 +184,14 @@ export default function Navbar() {
             onClick={() => setMenuOpen((value) => !value)}
             aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={menuOpen}
-            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.09] xl:hidden"
+            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.09] 2xl:hidden"
           >
             {menuOpen ? <X size={21} /> : <Menu size={21} />}
           </button>
         </div>
 
         {menuOpen && (
-          <div className="mx-auto mt-2.5 w-full max-w-[1500px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#101014]/[0.97] p-3 shadow-2xl shadow-black/50 backdrop-blur-3xl sm:rounded-[24px] sm:p-4 xl:hidden">
+          <div className="mx-auto mt-2.5 w-full max-w-[1500px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#101014]/[0.97] p-3 shadow-2xl shadow-black/50 backdrop-blur-3xl sm:rounded-[24px] sm:p-4 22xl:hidden">
             <div className="mb-3 flex items-center justify-between px-1">
               <div>
                 <p className="text-sm font-bold text-white">Navigasi</p>

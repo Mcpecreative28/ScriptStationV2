@@ -152,7 +152,7 @@ export default function AnimeWatch() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#070709] pb-24 text-zinc-100">
+    <div className="ss-feature-page ss-anime-page min-h-[100dvh] bg-[#070709] pb-24 text-zinc-100">
       <Navbar />
 
       <main

@@ -12,12 +12,32 @@ const CACHE_TTL_MS = 60 * 60 * 1000;
 let memoryCatalogCache = null;
 let memoryCacheTimestamp = 0;
 
+function assertAllowedAnikaiUrl(value) {
+  const parsed = new URL(value);
+  const hostname = parsed.hostname.toLowerCase();
+  const allowedHost =
+    hostname === "anikai.org" || hostname.endsWith(".anikai.org");
+
+  if (
+    parsed.protocol !== "https:" ||
+    !allowedHost ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.port && parsed.port !== "443")
+  ) {
+    throw new Error("Domain tujuan tidak diizinkan.");
+  }
+
+  return parsed;
+}
+
 function request(urlStr, options = {}) {
   return new Promise((resolve, reject) => {
     try {
-      const parsed = new URL(urlStr);
-      const isHttps = parsed.protocol === "https:";
-      const client = isHttps ? https : http;
+      const parsed = assertAllowedAnikaiUrl(urlStr);
+      const redirectCount = Number(options.redirectCount || 0);
+      const isHttps = true;
+      const client = https;
 
       const req = client.request(
         parsed,
@@ -41,8 +61,27 @@ function request(urlStr, options = {}) {
             res.statusCode < 400 &&
             res.headers.location
           ) {
-            const redirectUrl = new URL(res.headers.location, urlStr).toString();
-            return resolve(request(redirectUrl, options));
+            if (redirectCount >= 4) {
+              res.resume();
+              return reject(new Error("Batas redirect AnimeKai terlampaui."));
+            }
+
+            let redirectUrl;
+            try {
+              redirectUrl = new URL(res.headers.location, urlStr).toString();
+              assertAllowedAnikaiUrl(redirectUrl);
+            } catch {
+              res.resume();
+              return reject(new Error("Redirect ke domain yang tidak diizinkan."));
+            }
+
+            res.resume();
+            return resolve(
+              request(redirectUrl, {
+                ...options,
+                redirectCount: redirectCount + 1,
+              })
+            );
           }
 
           const chunks = [];
@@ -676,6 +715,7 @@ async function fetchPlayerEmbedHtml(
     /\/+$/,
     ""
   );
+  assertAllowedAnikaiUrl(cleanHost);
   const cleanHash = String(streamHash || "").replace(/^#+/, "").trim();
 
   const res = await request(`${cleanHost}/watch`, {
@@ -776,10 +816,7 @@ async function fetchPlayerEmbedHtml(
 }
 
 async function proxyPlayerRequest(targetUrl, method = "GET", reqBody = null) {
-  const parsed = new URL(targetUrl);
-  if (!parsed.hostname.endsWith("anikai.org")) {
-    throw new Error("Domain proxy tidak diizinkan.");
-  }
+  const parsed = assertAllowedAnikaiUrl(targetUrl);
 
   const res = await request(parsed.toString(), {
     method: method || "GET",

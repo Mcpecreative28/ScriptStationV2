@@ -1,6 +1,6 @@
 
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Command } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import Navbar from './Navbar';
 
 export default function Shell({
@@ -9,7 +9,7 @@ export default function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="noise relative flex min-h-screen flex-col overflow-clip bg-[#09090b] text-zinc-100">
+    <div className="ss-shell noise relative flex min-h-screen flex-col overflow-clip bg-[#080a0f] text-zinc-100">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10"
@@ -25,16 +25,19 @@ export default function Shell({
       </div>
 
       <footer className="mt-16 border-t border-white/[0.07]">
-        <div className="mx-auto max-w-7xl px-5 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-5 py-9 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <a
                 href="/"
                 className="group inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-300 transition-colors group-hover:border-white/20 group-hover:bg-white/[0.07]">
-                  <Command className="h-4 w-4" />
-                </span>
+                <img
+                  src="/scriptstation-v2.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-8 w-8 rounded-lg border border-white/10 object-contain transition-colors group-hover:border-white/20"
+                />
 
                 <span className="text-sm font-semibold tracking-tight text-zinc-200">
                   ScriptStation

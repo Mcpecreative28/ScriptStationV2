@@ -19,6 +19,26 @@ const BROWSER_HEADERS = {
 
 const ANIME_HOSTS = ["https://otakudesu.fit", "https://otakudesu.cloud"];
 
+function assertAllowedSourceUrl(value, allowedHosts) {
+  const parsed = new URL(value);
+  const allowed = allowedHosts.some((host) => {
+    const hostname = new URL(host).hostname.toLowerCase();
+    return parsed.hostname.toLowerCase() === hostname;
+  });
+
+  if (
+    parsed.protocol !== "https:" ||
+    !allowed ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.port && parsed.port !== "443")
+  ) {
+    throw new Error("Domain sumber tidak diizinkan.");
+  }
+
+  return parsed;
+}
+
 let cachedAnimeDirectory = null;
 let cachedAnimeDirTime = 0;
 
@@ -56,57 +76,204 @@ class VoratoonClient {
   static extractInitialData(html) {
     if (!html || typeof html !== "string") return null;
 
-    const pushRegex = /self\.__next_f\.push\(\[1,\s*"([\s\S]*?)"\]\)/g;
-    let match;
+    function findCandidate(value, depth = 0) {
+      if (!value || typeof value !== "object" || depth > 24) return null;
 
-    while ((match = pushRegex.exec(html)) !== null) {
-      const rawChunk = match[1];
-      if (!rawChunk.includes("initialData")) continue;
-
-      const unescaped = rawChunk.replace(/\\"/g, '"').replace(/\\\\/g, "\\");
-      const marker = '"initialData":';
-      const markerIdx = unescaped.indexOf(marker);
-
-      if (markerIdx === -1) continue;
-
-      const start = markerIdx + marker.length;
-      let openBraces = 0;
-      let inString = false;
-      let escape = false;
-      let end = -1;
-
-      for (let i = start; i < unescaped.length; i++) {
-        const char = unescaped[i];
-        if (escape) {
-          escape = false;
-          continue;
+      if (!Array.isArray(value)) {
+        if (value.initialData && typeof value.initialData === "object") {
+          const nested = findCandidate(value.initialData, depth + 1);
+          return nested || value.initialData;
         }
-        if (char === "\\") {
-          escape = true;
-          continue;
+
+        if (
+          Object.prototype.hasOwnProperty.call(value, "series") ||
+          Object.prototype.hasOwnProperty.call(value, "chapter") ||
+          Array.isArray(value.chapters) ||
+          Array.isArray(value.genres)
+        ) {
+          return value;
         }
-        if (char === '"') {
-          inString = !inString;
-          continue;
-        }
-        if (!inString) {
-          if (char === "{") {
-            openBraces++;
-          } else if (char === "}") {
-            openBraces--;
-            if (openBraces === 0) {
-              end = i + 1;
+      }
+
+      const children = Array.isArray(value) ? value : Object.values(value);
+      for (const child of children) {
+        const found = findCandidate(child, depth + 1);
+        if (found) return found;
+      }
+
+      return null;
+    }
+
+    function scanJsonObjects(source) {
+      for (let start = 0; start < source.length; start++) {
+        const opening = source[start];
+        if (opening !== "{" && opening !== "[") continue;
+
+        const stack = [];
+        let inString = false;
+        let escaped = false;
+
+        for (let index = start; index < source.length; index++) {
+          const char = source[index];
+
+          if (inString) {
+            if (escaped) {
+              escaped = false;
+            } else if (char === "\\") {
+              escaped = true;
+            } else if (char === '"') {
+              inString = false;
+            }
+            continue;
+          }
+
+          if (char === '"') {
+            inString = true;
+            continue;
+          }
+
+          if (char === "{" || char === "[") {
+            stack.push(char);
+            continue;
+          }
+
+          if (char === "}" || char === "]") {
+            const expected = char === "}" ? "{" : "[";
+            if (stack.pop() !== expected) break;
+
+            if (stack.length === 0) {
+              try {
+                const parsed = JSON.parse(source.slice(start, index + 1));
+                const candidate = findCandidate(parsed);
+                if (candidate) return candidate;
+                start = index;
+              } catch {
+                // Continue scanning; the surrounding Flight payload may contain
+                // protocol markers or escaped JSON between valid objects.
+              }
               break;
             }
           }
         }
       }
 
-      if (end !== -1) {
-        const jsonSegment = unescaped.slice(start, end);
+      return null;
+    }
+
+    function parseFlightPayload(source) {
+      const rows = new Map();
+
+      for (const line of source.split(/\r?\n/)) {
+        const separator = line.indexOf(":");
+        if (separator <= 0) continue;
+
+        const id = line.slice(0, separator);
+        if (!/^[0-9a-f]+$/i.test(id)) continue;
+
+        const payload = line.slice(separator + 1);
+        if (!payload || payload[0] === "T") continue;
+
         try {
-          return JSON.parse(jsonSegment);
-        } catch (_) {}
+          rows.set(id, JSON.parse(payload));
+        } catch {
+          // Flight rows may include non-JSON protocol records.
+        }
+      }
+
+      function resolveReferences(value, resolving = new Set(), depth = 0) {
+        if (depth > 32) return value;
+
+        if (typeof value === "string") {
+          if (value === "$undefined") return null;
+          if (value.startsWith("$")) return value.slice(1);
+          if (value.startsWith("$D")) return value.slice(2);
+          if (value.startsWith("$n")) return value.slice(2);
+
+          const reference = /^\$(?:L|@)?([0-9a-f]+)(?::(.*))?$/i.exec(value);
+          if (!reference) return value;
+
+          const id = reference[1];
+          if (resolving.has(id) || !rows.has(id)) return value;
+
+          let resolved = rows.get(id);
+          const path = reference[2];
+          if (path) {
+            for (const segment of path.split(":")) {
+              if (resolved && typeof resolved === "object") {
+                resolved = Array.isArray(resolved)
+                  ? resolved[Number(segment)]
+                  : resolved[segment];
+              } else {
+                return value;
+              }
+            }
+          }
+
+          const nextResolving = new Set(resolving);
+          nextResolving.add(id);
+          return resolveReferences(resolved, nextResolving, depth + 1);
+        }
+
+        if (Array.isArray(value)) {
+          return value.map((item) => resolveReferences(item, resolving, depth + 1));
+        }
+
+        if (value && typeof value === "object") {
+          return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [
+              key,
+              resolveReferences(item, resolving, depth + 1),
+            ])
+          );
+        }
+
+        return value;
+      }
+
+      for (const row of rows.values()) {
+        const found = findCandidate(resolveReferences(row));
+        if (found) return found;
+      }
+
+      return null;
+    }
+
+    const chunks = [];
+    const pushRegex = /self\.__next_f\.push\(\s*(\[[\s\S]*?\])\s*\)/g;
+    let match;
+
+    while ((match = pushRegex.exec(html)) !== null) {
+      try {
+        const payload = JSON.parse(match[1]);
+        if (payload[0] === 1 && typeof payload[1] === "string") {
+          chunks.push(payload[1]);
+        }
+      } catch {
+        // Ignore malformed hydration chunks and continue with the next one.
+      }
+    }
+
+    // Next.js may split one Flight row across several push() calls.
+    // Reassemble text chunks before parsing so chunk boundaries are irrelevant.
+    if (chunks.length) {
+      const flightStream = chunks.join("");
+      const found = scanJsonObjects(flightStream) || parseFlightPayload(flightStream);
+      if (found) return found;
+    }
+
+    const flightData = parseFlightPayload(html);
+    if (flightData) return flightData;
+
+    const nextDataMatch = html.match(
+      /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i
+    );
+
+    if (nextDataMatch) {
+      try {
+        const found = findCandidate(JSON.parse(nextDataMatch[1]));
+        if (found) return found;
+      } catch {
+        // Invalid __NEXT_DATA__ is treated as an empty provider response.
       }
     }
 
@@ -119,12 +286,16 @@ class VoratoonClient {
    * 2. Native HTTPS ke IP Anycast Cloudflare (Serverless-safe ketika curl tidak ada)
    * 3. cURL dengan DoH Google
    */
-  async requestHtml(url, headers = {}) {
+  async requestHtml(url, headers = {}, redirectCount = 0) {
     const targetUrl = url.startsWith("http") ? url : `${this.baseUrl}${url}`;
+    const parsedTarget = assertAllowedSourceUrl(targetUrl, [this.baseUrl]);
+    if (redirectCount > 3) {
+      throw new Error("[VoratoonClient] Batas redirect terlampaui.");
+    }
     const reqHeaders = {
       "User-Agent": this.userAgent,
-      Accept:
-        "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      Accept: "text/x-component, text/html;q=0.9, */*;q=0.8",
+      RSC: "1",
       "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
       ...headers,
     };
@@ -133,9 +304,15 @@ class VoratoonClient {
     try {
       const res = await fetch(targetUrl, {
         headers: reqHeaders,
-        redirect: "follow",
+        redirect: "manual",
         signal: AbortSignal.timeout(6000),
       });
+
+      if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.get("location")) {
+        const nextUrl = new URL(res.headers.get("location"), targetUrl).toString();
+        assertAllowedSourceUrl(nextUrl, [this.baseUrl]);
+        return this.requestHtml(nextUrl, headers, redirectCount + 1);
+      }
 
       if (res.ok) {
         const text = await res.text();
@@ -146,7 +323,7 @@ class VoratoonClient {
     // 2. Native HTTPS via Cloudflare Anycast IP (Bekerja di Vercel Serverless tanpa butuh binary curl)
     try {
       const htmlViaCf = await new Promise((resolve, reject) => {
-        const parsed = new URL(targetUrl);
+        const parsed = parsedTarget;
         const cfIp = VoratoonClient.CLOUDFLARE_IPS[0];
         const req = https.request(
           {
@@ -167,11 +344,10 @@ class VoratoonClient {
               res.statusCode < 400 &&
               res.headers.location
             ) {
-              const nextUrl = new URL(
-                res.headers.location,
-                targetUrl
-              ).toString();
-              return resolve(this.requestHtml(nextUrl, headers));
+              const nextUrl = new URL(res.headers.location, targetUrl).toString();
+              assertAllowedSourceUrl(nextUrl, [this.baseUrl]);
+              res.resume();
+              return resolve(this.requestHtml(nextUrl, headers, redirectCount + 1));
             }
             const chunks = [];
             res.on("data", (c) => chunks.push(c));
@@ -198,10 +374,11 @@ class VoratoonClient {
     // 3. Failover cURL dengan Cloudflare Anycast IP & DoH
     return new Promise((resolve, reject) => {
       const cfIp = VoratoonClient.CLOUDFLARE_IPS[0];
-      const parsed = new URL(targetUrl);
+      const parsed = parsedTarget;
       const args = [
         "-s",
-        "-L",
+        "--max-redirs",
+        "0",
         "--compressed",
         "--resolve",
         `${parsed.hostname}:443:${cfIp}`,
@@ -210,7 +387,9 @@ class VoratoonClient {
         "-A",
         this.userAgent,
         "-H",
-        "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+        "Accept: text/x-component, text/html;q=0.9, */*;q=0.8",
+        "-H",
+        "RSC: 1",
         "-H",
         "Accept-Language: en-US,en;q=0.9,id;q=0.8",
       ];
@@ -533,17 +712,25 @@ const voratoon = new VoratoonClient();
 // BAGIAN 2: ANIME SUB INDO (OTAKUDESU MULTI-PAGE + DEEP SEARCH)
 // ============================================================================
 
-async function fetchHtmlFast(targetUrl, timeoutMs = 5500) {
-  const parsed = new URL(targetUrl);
-  const res = await fetch(targetUrl, {
+async function fetchHtmlFast(targetUrl, timeoutMs = 5500, allowedHosts = ANIME_HOSTS, redirectCount = 0) {
+  const parsed = assertAllowedSourceUrl(targetUrl, allowedHosts);
+  if (redirectCount > 3) throw new Error("Batas redirect sumber anime terlampaui.");
+
+  const res = await fetch(parsed.toString(), {
     method: "GET",
     headers: {
       ...BROWSER_HEADERS,
       Referer: `${parsed.origin}/`,
     },
-    redirect: "follow",
+    redirect: "manual",
     signal: AbortSignal.timeout(timeoutMs),
   });
+
+  if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.get("location")) {
+    const nextUrl = new URL(res.headers.get("location"), parsed).toString();
+    return fetchHtmlFast(nextUrl, timeoutMs, allowedHosts, redirectCount + 1);
+  }
+
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.text();
 }
@@ -551,14 +738,14 @@ async function fetchHtmlFast(targetUrl, timeoutMs = 5500) {
 async function fetchWithMirrors(pathOrUrl, hostList, timeoutMs = 5500) {
   if (/^https?:\/\//i.test(pathOrUrl)) {
     try {
-      return await fetchHtmlFast(pathOrUrl, timeoutMs);
+      return await fetchHtmlFast(pathOrUrl, timeoutMs, hostList);
     } catch (firstErr) {
       const parsed = new URL(pathOrUrl);
       const rel = parsed.pathname + parsed.search;
       for (const h of hostList) {
         if (h.includes(parsed.hostname)) continue;
         try {
-          return await fetchHtmlFast(`${h}${rel}`, timeoutMs);
+          return await fetchHtmlFast(`${h}${rel}`, timeoutMs, hostList);
         } catch {}
       }
       throw firstErr;
@@ -568,7 +755,7 @@ async function fetchWithMirrors(pathOrUrl, hostList, timeoutMs = 5500) {
   let lastErr = null;
   for (const host of hostList) {
     try {
-      return await fetchHtmlFast(`${host}${pathOrUrl}`, timeoutMs);
+      return await fetchHtmlFast(`${host}${pathOrUrl}`, timeoutMs, hostList);
     } catch (err) {
       lastErr = err;
     }
