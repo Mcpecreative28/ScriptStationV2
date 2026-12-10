@@ -488,43 +488,45 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="relative hidden min-h-[290px] items-center justify-center lg:flex">
-              <div className="absolute h-64 w-64 rounded-full border border-white/[0.07]" />
-              <div className="absolute h-48 w-48 rounded-full border border-white/[0.09]" />
-              <div className="absolute h-32 w-32 rounded-full border border-white/[0.12]" />
-
-              <div className="absolute h-64 w-64 animate-[spin_32s_linear_infinite] rounded-full border border-dashed border-white/[0.13] motion-reduce:animate-none" />
-
-              <div className="relative flex h-28 w-28 items-center justify-center rounded-[2rem] border border-white/15 bg-white/[0.07] shadow-2xl shadow-black/30 backdrop-blur-xl">
-                <Command size={42} strokeWidth={1.1} className="text-zinc-100" />
-                <div className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 shadow-xl">
-                  <Code2 size={17} />
+            <aside className="relative min-w-0 rounded-[1.6rem] border border-white/[0.09] bg-black/20 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">Workspace</p>
+                  <h2 className="mt-1 text-base font-semibold text-zinc-100">Mulai dari sini</h2>
                 </div>
-                <div className="absolute -bottom-3 -left-3 flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-zinc-900 text-zinc-300 shadow-xl">
-                  <Database size={17} />
-                </div>
+                <span className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-2.5 py-1 text-[10px] text-emerald-200/80">4 tools</span>
               </div>
-
-              <div className="absolute right-0 top-10 rounded-2xl border border-white/10 bg-zinc-950/75 px-4 py-3 shadow-xl backdrop-blur-xl">
-                <div className="flex items-center gap-2 text-xs text-zinc-300">
-                  <FileCode2 size={15} />
-                  <span>Scripts & Snippets</span>
-                </div>
-                <div className="mt-1 text-[11px] text-zinc-600">
-                  Discover something useful
-                </div>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <Link to="/amfinder" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><ScanSearch size={18} /></span>
+                  <span className="mt-4 block text-sm font-medium text-zinc-100">AMFinder</span>
+                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Cari preset Alight Motion</span>
+                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+                <Link to="/downloader" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-300/10 text-sky-200"><Download size={18} /></span>
+                  <span className="mt-4 block text-sm font-medium text-zinc-100">Downloader</span>
+                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Ambil media dari tautan</span>
+                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+                <Link to="/anime" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-300/10 text-rose-200"><Eye size={18} /></span>
+                  <span className="mt-4 block text-sm font-medium text-zinc-100">Anime</span>
+                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Jelajahi katalog anime</span>
+                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
+                <Link to="/rooms" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-300/10 text-emerald-200"><Users size={18} /></span>
+                  <span className="mt-4 block text-sm font-medium text-zinc-100">Public Rooms</span>
+                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Ngobrol dengan komunitas</span>
+                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                </Link>
               </div>
-
-              <div className="absolute bottom-8 left-0 rounded-2xl border border-white/10 bg-zinc-950/75 px-4 py-3 shadow-xl backdrop-blur-xl">
-                <div className="flex items-center gap-2 text-xs text-zinc-300">
-                  <Users size={15} />
-                  <span>Built for developers</span>
-                </div>
-                <div className="mt-1 text-[11px] text-zinc-600">
-                  Share knowledge together
-                </div>
-              </div>
-            </div>
+              <Link to="/search" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 text-xs text-zinc-400 transition hover:border-white/20 hover:text-white">
+                <span className="inline-flex items-center gap-2"><Search size={14} /> Cari di seluruh ScriptStation</span>
+                <ArrowRight size={14} />
+              </Link>
+            </aside>
           </div>
         </section>
 
