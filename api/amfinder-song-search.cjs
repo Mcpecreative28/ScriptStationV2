@@ -60,14 +60,28 @@ function buildSongHashtags(song) {
   if (slug) tags.unshift("#" + slug, "#" + slug + "alightmotion", "#" + slug + "preset", "#" + slug + "edit");
   return { compact, tags: [...new Set(tags)].slice(0, 14) };
 }
-function buildPlatformQuery(song, platform) {
+function normalizeSearchTerms(song) {
   const clean = String(song || "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
-  if (clean.length < 2) throw new Error("Nama lagu minimal 2 karakter.");
+  if (clean.length < 2) throw new Error("Kata kunci minimal 2 karakter.");
+  const words = [...new Set(clean.toLowerCase().split(/\s+/).filter((word) => word.length >= 2))];
+  return { clean, words };
+}
+function buildPlatformQueries(song, platform) {
+  const { clean, words } = normalizeSearchTerms(song);
   if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
   const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
   const { tags } = buildSongHashtags(clean);
+  const context = "(alight motion OR alightmotion OR preset OR xml OR velocity OR edit)";
+  const phrase = "(" + domains + ') "' + clean.replace(/"/g, "") + '" ' + context;
+  const partialTerms = words.map((word) => '"' + word.replace(/"/g, "") + '"').join(" OR ");
+  const partial = "(" + domains + ") (" + partialTerms + ") " + context;
   const hashtagQuery = tags.slice(0, 8).map((tag) => '"' + tag + '"').join(" OR ");
-  return "(" + domains + ') ("' + clean.replace(/"/g, "") + '" OR ' + hashtagQuery + ') (alight motion OR alightmotion OR preset OR xml OR velocity)';
+  const hashtags = "(" + domains + ") (" + hashtagQuery + ") " + context;
+  return [...new Set([phrase, partial, hashtags])];
+}
+function buildPlatformQuery(song, platform) {
+  const queries = buildPlatformQueries(song, platform);
+  return queries[0] + " OR " + queries[2];
 }
 function extractLinks(text) {
   const matches = String(text || "").match(/(?:https?:\/\/|www\.)[^\s<>"'\x60()[\]{}]+/gi) || [];
@@ -111,13 +125,19 @@ async function searchSongPresets(song, platforms, scanVideo) {
   if (!selected.length) throw new Error("Pilih setidaknya satu platform.");
   const { tags } = buildSongHashtags(song);
   const settled = await Promise.allSettled(selected.map(async (platform) => {
-    const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(buildPlatformQuery(song, platform));
-    const response = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.0)", Accept: "application/rss+xml,application/xml,text/xml" },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return parseBingRss(await response.text(), platform);
+    const queries = buildPlatformQueries(song, platform);
+    const results = await Promise.allSettled(queries.map(async (query) => {
+      const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
+      const response = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.1)", Accept: "application/rss+xml,application/xml,text/xml" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return parseBingRss(await response.text(), platform);
+    }));
+    const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
+    if (!found.length && results.every((entry) => entry.status === "rejected")) throw new Error("Semua variasi pencarian gagal.");
+    return [...new Map(found.map((item) => [item.url, item])).values()];
   }));
   const sources = [], warnings = [], failed = [];
   settled.forEach((entry, index) => {
@@ -182,4 +202,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, buildSongHashtags, buildPlatformQuery, parseBingRss, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink, searchSongPresets };
