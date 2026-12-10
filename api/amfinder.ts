@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
-const { findAmPresets } = require('./amfinder-preset-scraper.cjs') as {
+const { findAmPresets } = require('../server/amfinder-preset-scraper.cjs') as {
   findAmPresets: (url: string) => Promise<{
     status: boolean;
     code: number;
