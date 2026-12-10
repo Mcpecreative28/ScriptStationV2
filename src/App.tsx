@@ -1,4 +1,5 @@
-import { lazy, Suspense, useLayoutEffect } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react';
+import { gsap } from 'gsap';
 import { BrowserRouter, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
 import { PageSkeleton } from './components/Skeleton';
 import './index.css';
@@ -23,6 +24,22 @@ const AnimeWatch = lazy(() => import('./pages/anime/AnimeWatch'));
 const AniWan = lazy(() => import('./pages/AniWan'));
 
 function RouteFallback() { return <PageSkeleton />; }
+
+function RouteMotion() {
+  const location = useLocation();
+  const previousPath = useRef(location.pathname);
+  useLayoutEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    const stage = document.querySelector('.ss-page-stage > *');
+    if (!stage || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const tween = gsap.fromTo(stage, { opacity: 0, y: 10, filter: 'blur(3px)' }, {
+      opacity: 1, y: 0, filter: 'blur(0px)', duration: .36, ease: 'power2.out', clearProps: 'all',
+    });
+    return () => { tween.kill(); };
+  }, [location.pathname]);
+  return null;
+}
 
 function RouteMemory() {
   const location = useLocation();
@@ -53,6 +70,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <RouteMemory />
+      <RouteMotion />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<Home />} />
