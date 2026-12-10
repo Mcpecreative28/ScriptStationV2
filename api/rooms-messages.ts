@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { getAdminServices, requireUser, sendError } from './resource-tracking.js';
+import { getAdminServices, requireUser, sendError } from '../server/resource-tracking.js';
 
 const blockedWords = [
   'anjing',
