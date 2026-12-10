@@ -13,13 +13,11 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowRight,
-  CheckCircle2,
   Command,
   Fingerprint,
   Loader2,
   LockKeyhole,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 
 import Shell from '../components/Shell';
@@ -89,231 +87,38 @@ export default function Login() {
 
   return (
     <Shell>
-      <main className="relative isolate flex min-h-[calc(100vh-5rem)] items-center justify-center overflow-hidden px-4 py-12 sm:px-6 lg:py-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[25rem] w-[25rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-600/[0.12] blur-[110px] sm:h-[34rem] sm:w-[34rem]"
-        />
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-[8%] top-[15%] -z-10 h-32 w-32 rounded-full bg-blue-500/[0.08] blur-[75px]"
-        />
-
-        <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-[1fr_0.88fr] lg:gap-12">
-          <section className="hidden lg:block">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.035] px-3.5 py-2 text-xs font-medium text-zinc-300">
-              <Sparkles className="h-3.5 w-3.5 text-violet-300" />
-              <span>Satu akun untuk semua ruang.</span>
+      <main className="ss-feature-page min-h-screen px-4 pb-20 pt-28 sm:px-7 lg:px-10">
+        <div className="mx-auto grid max-w-6xl overflow-hidden rounded-2xl border border-white/10 bg-[#151b18] lg:min-h-[650px] lg:grid-cols-[1.05fr_.95fr]">
+          <section className="relative flex flex-col justify-between overflow-hidden border-b border-white/10 p-6 sm:p-10 lg:border-b-0 lg:border-r lg:p-12">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border border-[#c6df75]/10"/>
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full border border-[#c6df75]/15"/>
+            <div className="relative">
+              <div className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]"><Command size={14}/> ScriptStation / Account</div>
+              <h1 className="mt-12 max-w-lg text-4xl font-semibold leading-[1.04] tracking-[-.055em] text-white sm:text-6xl">Satu akun.<br/><span className="text-[#c6df75]">Seluruh workspace.</span></h1>
+              <p className="mt-6 max-w-md text-sm leading-6 text-zinc-400 sm:text-base">Masuk untuk mengelola kontribusi, menyimpan aktivitas, dan ikut berpartisipasi di ruang komunitas ScriptStation.</p>
             </div>
-
-            <h1 className="mt-7 max-w-xl text-5xl font-semibold leading-[1.12] tracking-tight text-white xl:text-6xl">
-              Mulai dari sini
-              <span className="mt-1 block bg-gradient-to-r from-violet-300 via-fuchsia-300 to-blue-300 bg-clip-text text-transparent">
-                starts here.
-              </span>
-            </h1>
-
-            <p className="mt-6 max-w-md text-base leading-7 text-zinc-400">
-              Masuk ke ScriptStationV2 untuk berbagi
-              resource, menemukan karya komunitas,
-              dan mengelola kontribusimu dalam satu
-              tempat.
-            </p>
-
-            <div className="mt-9 grid max-w-md gap-3">
-              <Feature
-                icon={<Command className="h-4 w-4" />}
-                title="Satu ruang untuk developer"
-                description="Temukan scripts, snippets, dan Baileys."
-              />
-
-              <Feature
-                icon={<ShieldCheck className="h-4 w-4" />}
-                title="Login melalui Google"
-                description="Gunakan akun Google milikmu untuk masuk."
-              />
-
-              <Feature
-                icon={<Fingerprint className="h-4 w-4" />}
-                title="Profil tersimpan"
-                description="Informasi profil disimpan di Firestore."
-              />
+            <div className="relative mt-12 grid gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-3">
+              {[['01','Discover','Scripts & tools'],['02','Contribute','Share resources'],['03','Connect','Community rooms']].map(([n,t,d])=><div key={n} className="bg-[#111715] p-4"><p className="font-mono text-[10px] text-[#c6df75]">{n}</p><p className="mt-3 text-sm font-semibold text-white">{t}</p><p className="mt-1 text-[11px] text-zinc-500">{d}</p></div>)}
             </div>
-
-            <div className="mt-10 flex items-center gap-2 text-xs text-zinc-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Ruang berbagi untuk komunitas developer
-            </div>
+            <div className="relative mt-8 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-zinc-600"><span className="h-1.5 w-1.5 rounded-full bg-[#c6df75]"/> Developer community workspace</div>
           </section>
-
-          <section className="mx-auto w-full max-w-md">
-            <div className="relative overflow-hidden rounded-[1.75rem] border border-white/[0.1] bg-[#0c0c12]/90 p-6 shadow-2xl shadow-black/30 backdrop-blur-2xl sm:p-8">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/70 to-transparent"
-              />
-
-              <div className="flex items-center justify-between gap-3">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-white to-zinc-300 text-black shadow-lg shadow-white/[0.04]">
-                  <Command className="h-6 w-6" />
-                </div>
-
-                <div className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-1.5 text-[11px] text-zinc-400">
-                  <LockKeyhole className="h-3.5 w-3.5" />
-                  Login aman
-                </div>
+          <section className="flex items-center justify-center p-5 sm:p-10 lg:p-12">
+            <div className="w-full max-w-md">
+              <div className="flex items-center justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]">Authentication</p><h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Selamat datang kembali.</h2></div><div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-[#c6df75]/20 bg-[#c6df75]/10 text-[#c6df75]"><Fingerprint size={22}/></div></div>
+              <p className="mt-3 text-sm leading-6 text-zinc-400">Gunakan akun Google untuk melanjutkan ke workspace-mu.</p>
+              {!firebaseConfigured&&<div role="alert" className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/[.06] p-3"><p className="text-sm font-semibold text-amber-200">Firebase belum aktif</p><p className="mt-1 text-xs leading-5 text-amber-100/70">Konfigurasi Firebase belum tersedia pada deployment ini.</p></div>}
+              {error&&<div role="alert" className="mt-6 rounded-lg border border-red-400/20 bg-red-400/[.06] p-3"><p className="text-sm font-semibold text-red-200">Login tidak berhasil</p><p className="mt-1 break-words text-xs leading-5 text-red-100/75">{error}</p></div>}
+              <button type="button" onClick={handleGoogleLogin} disabled={loading||!firebaseConfigured} className="mt-8 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#c6df75] px-5 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] disabled:cursor-not-allowed disabled:opacity-50">{loading?<><Loader2 size={18} className="animate-spin"/>Menghubungkan akun...</>:<><GoogleIcon/>Lanjutkan dengan Google<ArrowRight size={17} className="ml-auto"/></>}</button>
+              <div className="mt-6 space-y-3 border-t border-white/10 pt-6">
+                <div className="flex items-start gap-3"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-[#c6df75]"/><div><p className="text-xs font-semibold text-zinc-200">Autentikasi terkelola</p><p className="mt-1 text-xs leading-5 text-zinc-500">Proses masuk ditangani oleh Firebase Authentication.</p></div></div>
+                <div className="flex items-start gap-3"><LockKeyhole size={17} className="mt-0.5 shrink-0 text-[#c6df75]"/><div><p className="text-xs font-semibold text-zinc-200">Profil tersinkron</p><p className="mt-1 text-xs leading-5 text-zinc-500">Data profil diperbarui setelah login berhasil.</p></div></div>
               </div>
-
-              <div className="mt-7">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300">
-                  Selamat datang
-                </p>
-
-                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-[2.1rem]">
-                  Masuk ke akunmu
-                </h2>
-
-                <p className="mt-3 text-sm leading-6 text-zinc-400">
-                  Gunakan akun Google untuk melanjutkan
-                  ke ScriptStationV2.
-                </p>
-              </div>
-
-              {!firebaseConfigured && (
-                <div
-                  role="alert"
-                  className="mt-6 rounded-2xl border border-amber-400/20 bg-amber-400/[0.07] p-4"
-                >
-                  <p className="text-sm font-semibold text-amber-200">
-                    Firebase belum aktif
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-amber-100/70">
-                    Periksa konfigurasi Firebase pada
-                    deployment sebelum mencoba login.
-                  </p>
-                </div>
-              )}
-
-              {error && (
-                <div
-                  role="alert"
-                  className="mt-6 rounded-2xl border border-red-400/20 bg-red-400/[0.07] p-4"
-                >
-                  <p className="text-sm font-semibold text-red-300">
-                    Login tidak berhasil
-                  </p>
-                  <p className="mt-2 break-words text-xs leading-5 text-red-200/80">
-                    {error}
-                  </p>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleGoogleLogin}
-                disabled={loading || !firebaseConfigured}
-                className="group mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-zinc-950 shadow-lg shadow-black/10 transition duration-200 hover:-translate-y-0.5 hover:bg-zinc-100 hover:shadow-xl hover:shadow-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c0c12] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    <span>Menghubungkan akun...</span>
-                  </>
-                ) : (
-                  <>
-                    <GoogleIcon />
-                    <span>Lanjutkan dengan Google</span>
-                    <ArrowRight className="ml-auto h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </>
-                )}
-              </button>
-
-              <div className="my-6 flex items-center gap-3">
-                <div className="h-px flex-1 bg-white/[0.08]" />
-                <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-zinc-600">
-                  Aman dan sederhana
-                </span>
-                <div className="h-px flex-1 bg-white/[0.08]" />
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                  <div>
-                    <p className="text-xs font-medium text-zinc-200">
-                      Autentikasi Google
-                    </p>
-                    <p className="mt-1 text-[11px] leading-5 text-zinc-500">
-                      Proses masuk ditangani oleh Firebase
-                      Authentication.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />
-                  <div>
-                    <p className="text-xs font-medium text-zinc-200">
-                      Data profil
-                    </p>
-                    <p className="mt-1 text-[11px] leading-5 text-zinc-500">
-                      Profil pengguna diperbarui setelah
-                      login berhasil.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <Link
-                to="/"
-                className="mt-5 flex min-h-10 items-center justify-center rounded-xl px-3 py-2.5 text-xs text-zinc-500 transition hover:bg-white/[0.04] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
-              >
-                Kembali ke beranda
-              </Link>
-
-              <p className="mt-5 text-center text-[10px] leading-5 text-zinc-600">
-                Dengan masuk, kamu menggunakan layanan
-                autentikasi Google melalui Firebase.
-              </p>
+              <Link to="/" className="mt-8 inline-flex min-h-10 items-center gap-2 text-xs text-zinc-500 transition hover:text-white"><ArrowRight size={14} className="rotate-180"/> Kembali ke beranda</Link>
             </div>
-
-            <p className="mt-5 text-center text-[11px] text-zinc-600">
-              ScriptStationV2
-              <span className="mx-2 text-zinc-700">/</span>
-              Ruang resource developer
-            </p>
           </section>
         </div>
       </main>
     </Shell>
-  );
-}
-
-function Feature({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex items-center gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4">
-      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-300/10 bg-violet-400/[0.08] text-violet-300">
-        {icon}
-      </div>
-
-      <div>
-        <p className="text-sm font-medium text-zinc-200">
-          {title}
-        </p>
-        <p className="mt-1 text-xs leading-5 text-zinc-500">
-          {description}
-        </p>
-      </div>
-    </div>
   );
 }
 
