@@ -384,7 +384,9 @@ class VoratoonClient {
         "-A",
         this.userAgent,
         "-H",
-        "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+        "Accept: text/x-component, text/html;q=0.9, */*;q=0.8",
+        "-H",
+        "RSC: 1",
         "-H",
         "Accept-Language: en-US,en;q=0.9,id;q=0.8",
       ];
