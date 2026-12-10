@@ -193,13 +193,22 @@ function detectPlatform(url) {
   if (/youtu\.be|youtube\.com/i.test(u)) return "youtube";
   if (/instagram\.com|instagr\.am|ig\.me/i.test(u)) return "instagram";
   if (/facebook\.com|fb\.watch|fb\.com/i.test(u)) return "facebook";
-  if (/twitter\.com|x\.com/i.test(u)) return "twitter";
+  if (/twitter\.com|x\.com/i.test(u)) return "x";
   if (/threads\.(net|com)/i.test(u)) return "threads";
   if (/capcut\.com/i.test(u)) return "capcut";
+  if (/reddit\.com|redd\.it/i.test(u)) return "reddit";
+  if (/t\.me|telegram\.me/i.test(u)) return "telegram";
+  if (/pinterest\.com|pin\.it/i.test(u)) return "pinterest";
+  if (/bsky\.app/i.test(u)) return "bluesky";
+  if (/mastodon\.social/i.test(u)) return "mastodon";
+  if (/linkedin\.com/i.test(u)) return "linkedin";
+  if (/snapchat\.com/i.test(u)) return "snapchat";
+  if (/kwai\.com|kwai-video\.com/i.test(u)) return "kwai";
+  if (/twitch\.tv/i.test(u)) return "twitch";
+  if (/vimeo\.com/i.test(u)) return "vimeo";
   if (PRESET_5MB_REGEX.test(u) || PRESET_XML_REGEX.test(u) || SHORTLINK_REGEX.test(u)) return "direct";
   return "general";
 }
-
 function extractYouTubeId(urlOrId) {
   const str = (urlOrId || "").trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
@@ -1448,10 +1457,9 @@ function decodePublicHtml(value) {
 }
 
 function readPublicMeta(html, key, attribute = "property") {
-  const escaped = key.replace(/[.*+?^$()|[\]\\]/g, "\\async function scrapeDirect(url) {");
   const patterns = [
-    new RegExp("<meta[^>]+" + attribute + "=[\\\"']" + escaped + "[\\\"'][^>]+content=[\\\"']([^\\\"']*)[\\\"'][^>]*>", "i"),
-    new RegExp("<meta[^>]+content=[\\\"']([^\\\"']*)[\\\"'][^>]+" + attribute + "=[\\\"']" + escaped + "[\\\"'][^>]*>", "i"),
+    new RegExp("<meta[^>]+" + attribute + "=[\"\']" + key + "[\"\'][^>]+content=[\"\']([^\"\']*)[\"\'][^>]*>", "i"),
+    new RegExp("<meta[^>]+content=[\"\']([^\"\']*)[\"\'][^>]+" + attribute + "=[\"\']" + key + "[\"\'][^>]*>", "i"),
   ];
   for (const pattern of patterns) {
     const match = String(html || "").match(pattern);
@@ -1607,7 +1615,7 @@ async function scrapeTelegram(url) {
         { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
       ]},
       presetLinks, presetHashtags,
-      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtagS([item]).length).map((item) => item.sourceType))],
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
       message: found ? "Preset ditemukan pada preview post channel Telegram publik." : "Preview channel publik diperiksa; tidak ada tautan preset yang terdeteksi.",
       otherLinks: otherLinks.length ? otherLinks : undefined,
     },
