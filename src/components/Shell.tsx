@@ -32,9 +32,12 @@ export default function Shell({
                 href="/"
                 className="group inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
               >
-                <span className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-300 transition-colors group-hover:border-white/20 group-hover:bg-white/[0.07]">
-                  <Command className="h-4 w-4" />
-                </span>
+                <img
+                  src="/scriptstation-v2.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-8 w-8 rounded-lg border border-white/10 object-contain transition-colors group-hover:border-white/20"
+                />
 
                 <span className="text-sm font-semibold tracking-tight text-zinc-200">
                   ScriptStation
