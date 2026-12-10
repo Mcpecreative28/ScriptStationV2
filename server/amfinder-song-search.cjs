@@ -261,7 +261,9 @@ async function searchBlueskyPosts(query) {
 }
 
 async function searchBingCandidates(song, platform) {
-  const queries = [...new Set([...buildPlatformQueries(song, platform), ...buildDiscoveryQueries(song, platform)])];
+  const baseQueries = buildPlatformQueries(song, platform);
+  const discoveryQueries = buildDiscoveryQueries(song, platform);
+  const queries = [...new Set([baseQueries[0], baseQueries[1], discoveryQueries[0]])].filter(Boolean).slice(0, 3);
   const results = await Promise.allSettled(queries.map(async (query) => {
     const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
     const response = await fetch(url, {
