@@ -1553,11 +1553,15 @@ async function scrapeBluesky(url) {
     if (text) scanItems.push({ text, pinned: type === "description", byAuthor: type === "description", sourceType: type });
   };
   addPost(root, "description");
+  let comments = 0;
   let replies = 0;
-  const visit = (node) => {
+  const visit = (node, depth = 0) => {
     for (const reply of node?.replies || []) {
-      if (reply?.post?.record?.text) { addPost(reply.post, "reply"); replies++; }
-      visit(reply);
+      if (reply?.post?.record?.text) {
+        addPost(reply.post, "reply");
+        if (depth === 0) comments++; else replies++;
+      }
+      visit(reply, depth + 1);
     }
   };
   visit(payload.thread);
@@ -1572,9 +1576,9 @@ async function scrapeBluesky(url) {
     result: {
       found, totalPresets: presetLinks.length, platform: "bluesky", author: "@" + author, videoUrl: url,
       video: { url, title: root.record?.text || "Bluesky post", stats: { likes: root.likeCount || 0, comments: replies } },
-      scan: { comments: replies, replies, incomplete: false, stages: [
+      scan: { comments, replies, incomplete: false, stages: [
         { stage: "metadata", status: "done", detail: "Post publik dan metadata author berhasil dibaca melalui AT Protocol." },
-        { stage: "comments", status: "done", detail: replies + " balasan thread publik diperiksa." },
+        { stage: "comments", status: "done", detail: comments + " komentar dan " + replies + " balasan thread publik diperiksa." },
         { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
       ]},
       presetLinks, presetHashtags,
