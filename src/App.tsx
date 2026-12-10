@@ -34,7 +34,7 @@ function RouteMotion() {
     const stage = document.querySelector('.ss-page-stage > *');
     if (!stage || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const tween = gsap.fromTo(stage, { opacity: 0, y: 10, filter: 'blur(3px)' }, {
-      opacity: 1, y: 0, filter: 'blur(0px)', duration: .36, ease: 'power2.out', clearProps: 'all',
+      opacity: 1, y: 0, filter: 'blur(0px)', duration: .36, ease: 'power2.out', clearProps: 'opacity,transform,filter',
     });
     return () => { tween.kill(); };
   }, [location.pathname]);
