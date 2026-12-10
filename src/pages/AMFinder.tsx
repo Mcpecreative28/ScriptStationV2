@@ -344,7 +344,7 @@ export default function AMFinder() {
 
   return (
     <Shell>
-      <main className="relative min-h-[100dvh] overflow-hidden bg-[#040a06] px-4 pb-24 pt-24 text-[#ecfff2] selection:bg-[#38f878]/30 selection:text-[#d8ffe4] sm:px-6 sm:pt-28">
+      <main className="ss-feature-page ss-amfinder-page relative min-h-[100dvh] overflow-hidden bg-[#040a06] px-4 pb-24 pt-24 text-[#ecfff2] selection:bg-[#38f878]/30 selection:text-[#d8ffe4] sm:px-6 sm:pt-28">
         {/* Atmosfer Latar Hijau Gelap & Terang Berlapis */}
         <div
           aria-hidden="true"
