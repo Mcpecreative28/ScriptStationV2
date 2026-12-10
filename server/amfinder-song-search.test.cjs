@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink } = require("../api/amfinder-song-search.cjs");
+const { buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink } = require("./amfinder-song-search.cjs");
 
 test("builds song-specific hashtag variants and stable general tags", () => {
   const result = buildSongHashtags("Those Eyes");
