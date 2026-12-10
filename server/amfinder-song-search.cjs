@@ -125,13 +125,9 @@ function buildSongHashtags(song) {
 }
 function containsPresetHashtag(value) {
   const text = String(value || "");
-  return PRESET_HASHTAGS.some((tag) => {
-    const escaped = tag.slice(1).replace(/[.*+?^\${}()|[\]\\]/g, "\\function containsPresetHashtag(value) {
-  const text = String(value || "").toLowerCase();
-  return PRESET_HASHTAGS.some((tag) => text.includes(tag));
-}");
-    return new RegExp("(^|[^a-z0-9_])#" + escaped + "(?![a-z0-9_])", "i").test(text);
-  });
+  return PRESET_HASHTAGS.some((tag) =>
+    new RegExp("(^|[^a-z0-9_])" + tag + "(?![a-z0-9_])", "i").test(text)
+  );
 }
 function normalizeSearchTerms(song) {
   const clean = String(song || "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
