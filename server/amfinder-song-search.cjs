@@ -39,7 +39,7 @@ function parseBingRss(xml, platform) {
   const output = [], seen = new Set();
   for (const item of items) {
     const title = readTag(item, "title"), url = readTag(item, "link"), description = readTag(item, "description");
-    if (!url || !isPlatformUrl(url, platform) || seen.has(url) || !containsPresetHashtag(title + " " + description)) continue;
+    if (!url || !isPlatformUrl(url, platform) || seen.has(url)) continue;
     seen.add(url);
     output.push({ title: title || url, url, description: description.slice(0, 900), platform: PLATFORM_LABELS[platform], platformId: platform });
   }
@@ -139,11 +139,12 @@ function buildPlatformQueries(song, platform) {
   if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
   const { clean, words } = normalizeSearchTerms(song);
   const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
-  const { tags } = buildSongHashtags(clean);
-  const hashtagQuery = "(" + tags.map((tag) => '"' + tag + '"').join(" OR ") + ")";
-  const phrase = "(" + domains + ') "' + clean.replace(/"/g, "") + '" ' + hashtagQuery;
-  const partialTerms = words.map((word) => '"' + word.replace(/"/g, "") + '"').join(" OR ");
-  const partial = "(" + domains + ") (" + partialTerms + ") " + hashtagQuery;
+  // Discovery must stay broad. Hashtags are verified after a candidate video
+  // is fetched; putting all 68 tags into RSS queries suppresses useful results.
+  const safePhrase = clean.replace(/["\\]/g, " ").trim();
+  const phrase = "(" + domains + ') "' + safePhrase + '"';
+  const partialTerms = words.map((word) => '"' + word.replace(/["\\]/g, "") + '"').join(" OR ");
+  const partial = "(" + domains + ") (" + partialTerms + ")";
   return [...new Set([phrase, partial])];
 }
 function buildPlatformQuery(song, platform) {
@@ -214,7 +215,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()].slice(0, 30);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
-  const scanCandidates = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId) && containsPresetHashtag(source.title + " " + source.description)).slice(0, 5);
+  const scanCandidates = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId)).slice(0, 12);
   const scans = await mapConcurrent(scanCandidates, 2, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
@@ -222,10 +223,16 @@ async function searchSongPresets(song, platforms, scanVideo) {
   });
   const presetMap = new Map(), linkMap = new Map();
   const videoReports = [];
+  const scanFailures = [];
   for (const entry of scans) {
-    if (entry.error) continue;
+    if (entry.error) {
+      scanFailures.push({ url: entry.item?.url || "", platform: entry.item?.platform || "", error: entry.error });
+      continue;
+    }
     const { source, result } = entry;
-    videoReports.push({
+    const presetEvidence = (result.presetLinks || []).length > 0 ||
+      containsPresetHashtag([source.title, source.description, result.video?.title, result.video?.description].filter(Boolean).join(" "));
+    if (presetEvidence) videoReports.push({
       title: result.video?.title || source.title,
       url: result.videoUrl || source.url,
       platform: source.platform,
@@ -258,11 +265,11 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const channelLinks = [...linkMap.values()].filter((link) => link.label === "WhatsApp");
   return {
     song: String(song).trim(), hashtags: tags, queried: selected.map((platform) => PLATFORM_LABELS[platform]),
-    sources: uniqueSources, videos: videoReports, presetLinks: [...presetMap.values()],
+    sources: uniqueSources, videos: videoReports, scan: { candidates: scanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
     channelLinks, otherLinks: [...linkMap.values()].filter((link) => link.label !== "WhatsApp"),
     warnings: [...warnings, "Hasil berasal dari indeks web publik dan video publik yang berhasil dipindai. Bio/komentar yang tidak diindeks atau dibatasi platform tidak dijamin muncul."],
     counts: {
-      sources: uniqueSources.length, videos: videoReports.length, presets: presetMap.size,
+      sources: uniqueSources.length, candidates: scanCandidates.length, scanned: scans.length - scanFailures.length, scanFailed: scanFailures.length, videos: videoReports.length, presets: presetMap.size,
       comments: videoReports.reduce((sum, video) => sum + video.comments, 0),
       replies: videoReports.reduce((sum, video) => sum + video.replies, 0),
       channels: channelLinks.length,
