@@ -45,6 +45,37 @@ function parseBingRss(xml, platform) {
   }
   return output;
 }
+
+function collectInnertubeVideos(payload, query) {
+  const found = [], seen = new Set();
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { for (const item of value) visit(item); return; }
+    const renderer = value.videoRenderer || value.richItemRenderer?.content?.videoRenderer || value.compactVideoRenderer;
+    if (renderer?.videoId && !seen.has(renderer.videoId)) {
+      seen.add(renderer.videoId);
+      const title = (renderer.title?.runs || []).map((run) => run.text || "").join("") || renderer.title?.simpleText || query;
+      const author = (renderer.ownerText?.runs || renderer.shortBylineText?.runs || []).map((run) => run.text || "").join("");
+      const thumbnails = renderer.thumbnail?.thumbnails || [];
+      found.push({ title, url: "https://www.youtube.com/watch?v=" + renderer.videoId, description: "", platform: "YouTube", platformId: "youtube", author, cover: thumbnails.at(-1)?.url || "", discoverySource: "YouTube public search" });
+    }
+    for (const [key, child] of Object.entries(value)) if (!["videoRenderer", "richItemRenderer", "compactVideoRenderer"].includes(key)) visit(child);
+  };
+  visit(payload);
+  return found;
+}
+
+async function searchYouTubeVideos(query) {
+  const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36", Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/" },
+    body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } }, query }),
+    signal: AbortSignal.timeout(6500),
+  });
+  if (!response.ok) throw new Error("YouTube search HTTP " + response.status);
+  return collectInnertubeVideos(await response.json(), query);
+}
+
 function slugifySong(value) {
   return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
@@ -215,7 +246,10 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()].slice(0, 30);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
-  const scanCandidates = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId)).slice(0, 12);
+  const eligibleSources = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId));
+  const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 6);
+  const otherCandidates = eligibleSources.filter((source) => source.platformId !== "youtube");
+  const scanCandidates = [...youtubeCandidates, ...otherCandidates].slice(0, 12);
   const scans = await mapConcurrent(scanCandidates, 2, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
@@ -276,4 +310,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, classifyLink, searchSongPresets };

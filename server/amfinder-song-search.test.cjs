@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink } = require("./amfinder-song-search.cjs");
+const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, classifyLink } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -63,4 +63,26 @@ test("RSS discovery keeps candidates even before preset verification", () => {
   assert.equal(results.length, 2);
   assert.ok(results.some((item) => /123$/.test(item.url)));
   assert.ok(results.some((item) => /456$/.test(item.url)));
+});
+
+
+test("parses public YouTube Innertube video search renderers", () => {
+  const payload = {
+    contents: { twoColumnSearchResultsRenderer: { primaryContents: { sectionListRenderer: { contents: [
+      { itemSectionRenderer: { contents: [
+        { videoRenderer: {
+          videoId: "abcdefghijk",
+          title: { runs: [{ text: "Those Eyes - Alight Motion preset" }] },
+          ownerText: { runs: [{ text: "Preset Creator" }] },
+          thumbnail: { thumbnails: [{ url: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg" }] },
+        } },
+      ] } },
+    ] } } } },
+  };
+  const videos = collectInnertubeVideos(payload, "Those Eyes");
+  assert.equal(videos.length, 1);
+  assert.equal(videos[0].title, "Those Eyes - Alight Motion preset");
+  assert.equal(videos[0].author, "Preset Creator");
+  assert.equal(videos[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
+  assert.equal(videos[0].platformId, "youtube");
 });
