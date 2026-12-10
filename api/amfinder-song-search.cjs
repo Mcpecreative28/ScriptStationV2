@@ -61,9 +61,9 @@ function buildSongHashtags(song) {
   return { compact, tags: [...new Set(tags)].slice(0, 14) };
 }
 function normalizeSearchTerms(song) {
-  const clean = String(song || "").replace(/[\\u0000-\\u001f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 100);
+  const clean = String(song || "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
   if (clean.length < 2) throw new Error("Kata kunci minimal 2 karakter.");
-  const words = [...new Set(clean.toLowerCase().split(/\\s+/).filter((word) => word.length >= 2))];
+  const words = [...new Set(clean.toLowerCase().split(/\s+/).filter((word) => word.length >= 2))];
   return { clean, words };
 }
 function buildPlatformQueries(song, platform) {
