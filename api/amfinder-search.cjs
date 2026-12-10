@@ -86,7 +86,7 @@ function extractDirectPresetUrls(text) {
       const parsed = new URL(value);
       const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
       if (parsed.protocol !== "https:" || parsed.username || parsed.password) continue;
-      if (/^(alight\.link|alightcreative\.com|alightmotion\.com|drive\.google\.com|mediafire\.com|sfile\.mobi|mega\.nz|dropbox\.com|pixeldrain\.com|gofile\.io|catbox\.moe|we\.tl|1drv\.ms|onedrive\.live\.com)$/.test(host)) {
+      if (/^(alight\.link|alightcreative\.com|alightmotion\.com|drive\.google\.com|drive\.usercontent\.google\.com|mediafire\.com|sfile\.mobi|mega\.nz|dropbox\.com|pixeldrain\.com|gofile\.io|catbox\.moe|we\.tl|1drv\.ms|onedrive\.live\.com|s\.id|bit\.ly|tinyurl\.com|cutt\.ly|t\.co|rb\.gy|linktr\.ee|heylink\.me|beacons\.ai|taplink\.cc|snipfeed\.co)$/.test(host)) {
         results.push(parsed.toString());
       }
     } catch {}
@@ -144,7 +144,7 @@ async function searchAmPresets(query, requestedPlatforms, findAmPresets) {
   for (const source of uniqueSources) {
     for (const url of extractDirectPresetUrls(source.title + " " + source.description)) {
       if (!presetMap.has(url)) presetMap.set(url, {
-        type: /alight\.link|alightcreative|alightmotion/i.test(url) ? "5mb" : "xml",
+        type: /alight\.link|alightcreative|alightmotion/i.test(url) ? "5mb" : /drive\.google|mediafire|sfile|mega\.nz|dropbox|pixeldrain|gofile|catbox|we\.tl|1drv|onedrive/i.test(url) ? "xml" : "shortlink",
         title: "Preset Alight Motion",
         url,
         sourceUrl: source.url,
