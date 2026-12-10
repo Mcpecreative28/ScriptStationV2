@@ -1495,20 +1495,55 @@ async function fetchPublicPage(url) {
   return { html, title, description, cover, text };
 }
 
+async function fetchMetaOembed(url, platform) {
+  const endpointByPlatform = {
+    instagram: "instagram_oembed",
+    threads: "threads_oembed",
+    facebook: /video|watch|reel/i.test(url) ? "oembed_video" : "oembed_post",
+  };
+  const endpointName = endpointByPlatform[platform];
+  if (!endpointName) return null;
+  const endpoint = new URL("https://graph.facebook.com/v27.0/" + endpointName);
+  endpoint.searchParams.set("url", url);
+  endpoint.searchParams.set("omitscript", "true");
+  const response = await fetch(endpoint, {
+    headers: { Accept: "application/json", "User-Agent": "ScriptStationV2/2.3" },
+    signal: AbortSignal.timeout(4200),
+  });
+  if (!response.ok) throw new Error("Meta oEmbed HTTP " + response.status);
+  const payload = await safeReadJson(response);
+  if (!payload?.html && !payload?.title) throw new Error("Meta oEmbed tidak mengembalikan embed publik.");
+  return payload;
+}
+
 async function scrapePublicMetadata(url, platform) {
   const startTime = Date.now();
-  const page = await fetchPublicPage(url);
+  const [pageResult, embedResult] = await Promise.allSettled([
+    fetchPublicPage(url),
+    fetchMetaOembed(url, platform),
+  ]);
+  const page = pageResult.status === "fulfilled" ? pageResult.value : { html: "", title: "", description: "", cover: "", text: "" };
+  const embed = embedResult.status === "fulfilled" ? embedResult.value : null;
+  const embedHtml = String(embed?.html || "");
+  const combinedHtml = [page.html, embedHtml].filter(Boolean).join("\n");
+  const title = page.title || String(embed?.title || "");
+  const description = page.description || String(embed?.description || "");
+  const text = [page.text, decodePublicHtml(embedHtml)].filter(Boolean).join(" ").slice(0, 18000);
+  if (!combinedHtml && !title && !description) {
+    const errors = [pageResult, embedResult].filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Akses publik gagal");
+    throw new Error(errors.join(" | ") || "Metadata publik tidak tersedia.");
+  }
   const scanItems = [];
-  if (page.title) scanItems.push({ text: page.title, pinned: true, byAuthor: true, sourceType: "title" });
-  if (page.description) scanItems.push({ text: page.description, pinned: true, byAuthor: true, sourceType: "description" });
-  if (page.text) scanItems.push({ text: page.text, pinned: false, byAuthor: false, sourceType: "public-page-text" });
-  scanItems.push({ text: page.html.slice(0, 160000), pinned: false, byAuthor: false, sourceType: "public-page-html" });
+  if (title) scanItems.push({ text: title, pinned: true, byAuthor: true, sourceType: "title" });
+  if (description) scanItems.push({ text: description, pinned: true, byAuthor: true, sourceType: "description" });
+  if (text) scanItems.push({ text, pinned: false, byAuthor: false, sourceType: embedHtml ? "public-embed-and-page" : "public-page-text" });
+  if (combinedHtml) scanItems.push({ text: combinedHtml.slice(0, 160000), pinned: false, byAuthor: false, sourceType: embedHtml ? "public-embed-html" : "public-page-html" });
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, startTime + 7000);
   const presetHashtags = findPresetHashtags(scanItems);
   const found = presetLinks.length > 0;
   const stages = [
-    { stage: "metadata", status: page.title || page.description ? "done" : "partial", detail: page.title || page.description ? "Metadata halaman publik berhasil dibaca." : "Halaman terbuka, tetapi metadata terbatas." },
-    { stage: "comments", status: "partial", detail: "Platform ini belum menyediakan jalur komentar publik yang stabil pada pemindai ini; komentar tidak dihitung sebagai sudah diperiksa." },
+    { stage: "metadata", status: title || description || embedHtml ? "done" : "partial", detail: embedHtml ? "Metadata halaman dan Meta oEmbed publik berhasil dibaca." : "Metadata halaman publik berhasil dibaca." },
+    { stage: "comments", status: "partial", detail: "Endpoint metadata publik tidak menyediakan daftar komentar; komentar tidak dihitung sebagai sudah diperiksa." },
     { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
   ];
   return {
@@ -1521,17 +1556,16 @@ async function scrapePublicMetadata(url, platform) {
       platform,
       author: "",
       videoUrl: url,
-      video: { url, title: page.title || page.description || "Halaman publik " + platform, cover: page.cover || undefined },
+      video: { url, title: title || description || "Halaman publik " + platform, cover: page.cover || undefined },
       scan: { comments: 0, replies: 0, incomplete: true, stages },
       presetLinks,
       presetHashtags,
       evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
-      message: found ? "Preset ditemukan dari metadata atau konten halaman publik." : "Metadata halaman publik berhasil diperiksa; komentar tidak tersedia melalui jalur publik yang digunakan.",
+      message: found ? "Preset ditemukan dari metadata atau embed publik." : "Metadata publik berhasil diperiksa; daftar komentar tidak tersedia melalui jalur ini.",
       otherLinks: otherLinks.length ? otherLinks : undefined,
     },
   };
 }
-
 async function scrapeBluesky(url) {
   const match = String(url).match(/bsky\.app\/profile\/([^/]+)\/post\/([^/?#]+)/i);
   if (!match) throw new Error("Format tautan post Bluesky tidak dikenali.");
