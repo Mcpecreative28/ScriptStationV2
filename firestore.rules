@@ -24,7 +24,7 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if resource.data.public == true
+      allow read: if ('public' in resource.data && resource.data.public == true)
         || (signedIn() && request.auth.uid == uid)
         || isAdmin();
 
@@ -49,7 +49,7 @@ service cloud.firestore {
     }
 
     match /scripts/{id} {
-      allow read: if resource.data.status == 'approved'
+      allow read: if ('status' in resource.data && resource.data.status == 'approved')
         || ownsScript()
         || isAdmin();
 
