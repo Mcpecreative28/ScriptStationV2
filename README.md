@@ -15,27 +15,22 @@ ScriptStationV2 is built as a mobile-first web application with a responsive des
 
 ## AM Finder coverage
 
-AM Finder currently searches these 17 public sources:
+AM Finder currently searches these 12 public sources:
 
-| Platform | Discovery | Detail scan |
+| Platform | Discovery | Scan coverage |
 | --- | --- | --- |
-| TikTok | Public page search + web index | Video metadata; comments best-effort through the available public provider |
-| YouTube | Innertube search + web index | Public video metadata and comments where available |
-| Instagram | Web index | Public caption/embed and Meta oEmbed fallback; comments best-effort |
-| Facebook | Web index | Public Meta oEmbed and page metadata |
-| X | Web index | Public post metadata fallback; replies are not scanned |
-| Threads | Web index | Public Meta oEmbed and page metadata |
-| CapCut | Web index | Public page metadata |
-| Reddit | Web index | Public page metadata; hosted Data API access is not assumed |
-| Telegram | Web index | Public channel preview posts |
-| Pinterest | Web index | Public pin metadata; API search is not assumed |
-| Bluesky | AT Protocol public search + web index | Public post and reply thread |
+| TikTok | Direct public search + web index | Public metadata and comments where accessible |
+| YouTube | Public Innertube search + web index | Video metadata and public comments |
+| Instagram | Web index | Public caption/metadata; comments best effort |
+| Facebook | Web index | Public Meta oEmbed metadata |
+| X | Web index | Public post metadata; replies unavailable |
+| Threads | Web index | Public Meta oEmbed metadata |
+| Bluesky | Public AT Protocol search + web index | Public posts and thread replies |
 | Mastodon | Web index | Public status and conversation context on supported instances |
-| LinkedIn | Web index | Public page metadata |
 | Snapchat | Web index | Public page metadata |
 | Kwai | Web index | Public page metadata |
 | Twitch | Web index | Public page metadata |
-| Vimeo | Web index | Public Vimeo oEmbed metadata |
+| Vimeo | Web index | Vimeo oEmbed metadata |
 
 The engine distinguishes **search results**, **candidate-only**, **scanned**, and **failed** states. Search coverage does not imply that comments or replies were available. Deep scanning is limited to the highest-ranked candidates per request to keep serverless execution within its time budget.
 
