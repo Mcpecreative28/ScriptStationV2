@@ -130,8 +130,8 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-4 sm:pt-4">
-        <div className="mx-auto flex w-full max-w-[1500px] items-center gap-2 rounded-2xl border border-white/[0.11] bg-[#101014]/90 p-2 shadow-2xl shadow-black/25 backdrop-blur-2xl sm:gap-3 sm:rounded-[22px] sm:px-3 sm:py-2.5">
+      <header className="ss-navbar fixed inset-x-0 top-0 z-50 px-2.5 pt-2.5 sm:px-4 sm:pt-4">
+        <div className="mx-auto flex w-full max-w-[1500px] items-center gap-2 rounded-[20px] border border-white/[0.12] bg-[#0c0f16]/90 p-2 shadow-[0_14px_44px_rgba(0,0,0,.3)] backdrop-blur-2xl sm:gap-3 sm:rounded-[22px] sm:px-3 sm:py-2.5">
           <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5" aria-label="ScriptStationV2 home">
             <img src="/scriptstation-v2.svg" alt="ScriptStationV2" className="h-9 w-9 shrink-0 rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl" />
             <span className="hidden whitespace-nowrap text-base font-bold tracking-tight text-white sm:inline sm:text-lg">
@@ -140,7 +140,7 @@ export default function Navbar() {
             <span className="text-sm font-bold tracking-tight text-white sm:hidden">ScriptStation<span className="text-violet-300">V2</span></span>
           </Link>
 
-          <nav className="ml-auto hidden min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto scrollbar 2xl:flex">
+          <nav className="ml-auto hidden min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto scrollbar xl:flex">
             {mainNav.map((item) => {
               const Icon = item.icon;
               const active = isActivePath(location.pathname, item.href);
@@ -149,7 +149,7 @@ export default function Navbar() {
                   key={item.href}
                   to={item.href}
                   title={item.label}
-                  className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[11px] font-medium transition 2xl:px-3 2xl:text-xs ${
+                  className={`inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[11px] font-medium transition xl:px-2.5 xl:text-xs ${
                     active ? 'bg-white text-black shadow-sm' : 'text-zinc-400 hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
@@ -184,7 +184,7 @@ export default function Navbar() {
             onClick={() => setMenuOpen((value) => !value)}
             aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={menuOpen}
-            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.09] 2xl:hidden"
+            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.09] xl:hidden"
           >
             {menuOpen ? <X size={21} /> : <Menu size={21} />}
           </button>
