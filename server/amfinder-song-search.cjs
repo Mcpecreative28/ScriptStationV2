@@ -56,7 +56,7 @@ const PRESET_HASHTAGS = [
   "#velocitypreset", "#presetvelocity", "#alightmotionindonesia",
 ];
 function buildSongHashtags(song) {
-  const compact = String(song || "").trim().replace(/\\s+/g, " ");
+  const compact = String(song || "").trim().replace(/\s+/g, " ");
   return { compact, tags: [...PRESET_HASHTAGS] };
 }
 function containsPresetHashtag(value) {
