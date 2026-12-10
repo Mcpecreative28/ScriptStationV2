@@ -187,6 +187,8 @@ async function resolveUrlAndExtract(rawUrl, maxDepth = 2) {
   };
 }
 
+const MASTODON_HOSTS = new Set(["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "fosstodon.org", "mas.to", "infosec.exchange", "techhub.social", "hachyderm.io", "social.vivaldi.net", "mastodon.art"]);
+
 function detectPlatform(url) {
   const u = String(url || "").toLowerCase();
   if (/tiktok\.com/i.test(u) || /^\d{10,}$/.test(u)) return "tiktok";
@@ -1584,6 +1586,132 @@ async function scrapePublicMetadata(url, platform) {
     },
   };
 }
+async function scrapeX(url) {
+  const match = String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/i);
+  if (!match) return await scrapePublicMetadata(url, "x");
+  try {
+    const response = await fetch("https://api.vxtwitter.com/Twitter/" + match[1], {
+      headers: { Accept: "application/json", "User-Agent": "ScriptStationV2/2.3" },
+      signal: AbortSignal.timeout(4200),
+    });
+    if (!response.ok) throw new Error("X public metadata HTTP " + response.status);
+    const payload = await safeReadJson(response);
+    const text = String(payload.text || payload.full_text || payload.description || "");
+    if (!text) throw new Error("X metadata provider tidak mengembalikan isi post.");
+    const scanItems = [{ text, pinned: true, byAuthor: true, sourceType: "post" }];
+    const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6000);
+    const presetHashtags = findPresetHashtags(scanItems);
+    const author = payload.user_name || payload.user_screen_name || payload.screen_name || "";
+    const found = presetLinks.length > 0;
+    return {
+      status: true, code: 200, creator: "Kyno",
+      result: {
+        found, totalPresets: presetLinks.length, platform: "x",
+        author: author ? "@" + String(author).replace(/^@/, "") : "",
+        videoUrl: payload.tweetURL || url,
+        video: { url: payload.tweetURL || url, title: text, cover: payload.media_extended?.[0]?.thumbnail_url || undefined, stats: { likes: payload.likes || 0, comments: payload.replies || 0, shares: payload.retweets || 0 } },
+        scan: { comments: 0, replies: 0, incomplete: true, stages: [
+          { stage: "metadata", status: "done", detail: "Metadata post publik X dibaca melalui provider embed pihak ketiga." },
+          { stage: "comments", status: "partial", detail: "Thread komentar X tidak tersedia melalui provider metadata ini." },
+          { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+        ]},
+        presetLinks, presetHashtags, evidenceSources: presetHashtags.length ? ["post"] : [],
+        message: found ? "Preset ditemukan dari post publik X." : "Metadata post publik X diperiksa; belum ditemukan tautan preset.",
+        otherLinks: otherLinks.length ? otherLinks : undefined,
+      },
+    };
+  } catch {
+    return await scrapePublicMetadata(url, "x");
+  }
+}
+
+async function scrapeMastodon(url) {
+  const parsed = new URL(url);
+  const match = parsed.pathname.match(/\/@[^/]+\/(\d+)/);
+  if (!match || !MASTODON_HOSTS.has(parsed.hostname.replace(/^www\./, ""))) {
+    return await scrapePublicMetadata(url, "mastodon");
+  }
+  const statusId = match[1];
+  const base = parsed.origin + "/api/v1/statuses/" + encodeURIComponent(statusId);
+  const [statusResult, contextResult] = await Promise.allSettled([
+    fetch(base, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) }).then(async (response) => {
+      if (!response.ok) throw new Error("Mastodon status HTTP " + response.status);
+      return safeReadJson(response);
+    }),
+    fetch(base + "/context", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500) }).then(async (response) => {
+      if (!response.ok) throw new Error("Mastodon context HTTP " + response.status);
+      return safeReadJson(response);
+    }),
+  ]);
+  if (statusResult.status !== "fulfilled") throw statusResult.reason || new Error("Status Mastodon publik tidak tersedia.");
+  const status = statusResult.value;
+  const context = contextResult.status === "fulfilled" ? contextResult.value : { descendants: [] };
+  const scanItems = [];
+  const rootText = decodePublicHtml(status.content || "");
+  if (rootText) scanItems.push({ text: rootText, pinned: true, byAuthor: true, sourceType: "post" });
+  let comments = 0;
+  let replies = 0;
+  for (const item of context.descendants || []) {
+    const text = decodePublicHtml(item.content || "");
+    if (!text) continue;
+    scanItems.push({ text, pinned: false, byAuthor: false, sourceType: "reply" });
+    if (String(item.in_reply_to_id || "") === String(status.id)) comments++; else replies++;
+  }
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6500);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const author = status.account?.acct || status.account?.username || "";
+  const found = presetLinks.length > 0;
+  return {
+    status: true, code: 200, creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "mastodon",
+      author: author ? "@" + author : "", videoUrl: status.url || url,
+      video: { url: status.url || url, title: rootText || "Mastodon public status", stats: { likes: status.favourites_count || 0, shares: status.reblogs_count || 0, comments: status.replies_count || comments + replies } },
+      scan: { comments, replies, incomplete: contextResult.status !== "fulfilled", stages: [
+        { stage: "metadata", status: "done", detail: "Status publik Mastodon dibaca dari REST API instance." },
+        { stage: "comments", status: contextResult.status === "fulfilled" ? "done" : "partial", detail: contextResult.status === "fulfilled" ? comments + " komentar dan " + replies + " balasan publik diperiksa." : "Instance tidak membuka konteks thread secara anonim." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari status atau balasan Mastodon." : "Status publik dan thread yang tersedia diperiksa; belum ditemukan tautan preset.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
+async function scrapeVimeo(url) {
+  const endpoint = new URL("https://vimeo.com/api/oembed.json");
+  endpoint.searchParams.set("url", url);
+  const response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4200) });
+  if (!response.ok) throw new Error("Vimeo oEmbed HTTP " + response.status);
+  const payload = await safeReadJson(response);
+  const scanItems = [];
+  if (payload.title) scanItems.push({ text: payload.title, pinned: true, byAuthor: true, sourceType: "title" });
+  if (payload.description) scanItems.push({ text: payload.description, pinned: true, byAuthor: true, sourceType: "description" });
+  if (payload.html) scanItems.push({ text: payload.html, pinned: false, byAuthor: false, sourceType: "oembed" });
+  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 6000);
+  const presetHashtags = findPresetHashtags(scanItems);
+  const found = presetLinks.length > 0;
+  return {
+    status: true, code: 200, creator: "Kyno",
+    result: {
+      found, totalPresets: presetLinks.length, platform: "vimeo",
+      author: payload.author_name || "", videoUrl: url,
+      video: { url, title: payload.title || "Vimeo video", cover: payload.thumbnail_url || undefined },
+      scan: { comments: 0, replies: 0, incomplete: true, stages: [
+        { stage: "metadata", status: "done", detail: "Metadata video publik dibaca melalui Vimeo oEmbed." },
+        { stage: "comments", status: "partial", detail: "Vimeo oEmbed tidak menyediakan daftar komentar." },
+        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
+      ]},
+      presetLinks, presetHashtags,
+      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
+      message: found ? "Preset ditemukan dari metadata atau embed Vimeo." : "Metadata Vimeo diperiksa; belum ditemukan tautan preset.",
+      otherLinks: otherLinks.length ? otherLinks : undefined,
+    },
+  };
+}
+
 async function scrapeBluesky(url) {
   const match = String(url).match(/bsky\.app\/profile\/([^/]+)\/post\/([^/?#]+)/i);
   if (!match) throw new Error("Format tautan post Bluesky tidak dikenali.");
@@ -1712,6 +1840,9 @@ async function findAmPresets(inputUrl) {
     case "youtube": return await scrapeYouTube(inputUrl);
     case "tiktok": return await scrapeTikTok(inputUrl);
     case "instagram": return await scrapeInstagram(inputUrl);
+    case "x": return await scrapeX(inputUrl);
+    case "mastodon": return await scrapeMastodon(inputUrl);
+    case "vimeo": return await scrapeVimeo(inputUrl);
     case "bluesky": return await scrapeBluesky(inputUrl);
     case "telegram": return await scrapeTelegram(inputUrl);
     case "direct": return await scrapeDirect(inputUrl);
