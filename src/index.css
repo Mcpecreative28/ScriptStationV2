@@ -172,3 +172,65 @@ input::placeholder, textarea::placeholder { color: #707b8e; opacity: 1; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Shared accents for standalone feature experiences */
+.ss-feature-page {
+  background-color: var(--ss-bg);
+  color: var(--ss-text);
+}
+.ss-aniwan-page [class*="text-teal-"],
+.ss-aniwan-page [class*="text-cyan-"],
+.ss-aniwan-page [class*="text-emerald-"] {
+  color: var(--ss-accent) !important;
+}
+.ss-aniwan-page [class*="border-teal-"],
+.ss-aniwan-page [class*="border-cyan-"],
+.ss-aniwan-page [class*="border-emerald-"] {
+  border-color: var(--ss-border-strong) !important;
+}
+.ss-aniwan-page [class*="bg-teal-"],
+.ss-aniwan-page [class*="bg-cyan-"],
+.ss-aniwan-page [class*="bg-emerald-"] {
+  background-color: rgba(129, 140, 248, .09) !important;
+}
+.ss-aniwan-page [class*="hover:text-teal-"]:hover,
+.ss-aniwan-page [class*="hover:text-cyan-"]:hover,
+.ss-aniwan-page [class*="hover:text-emerald-"]:hover {
+  color: #c7d2fe !important;
+}
+.ss-anime-page [class*="text-[#ff5522]"],
+.ss-anime-page [class*="hover:text-[#ff5522]"]:hover {
+  color: var(--ss-accent) !important;
+}
+.ss-anime-page [class*="bg-[#ff5522]"] {
+  background-color: var(--ss-accent-strong) !important;
+}
+.ss-anime-page [class*="border-[#ff5522]"] {
+  border-color: var(--ss-accent-strong) !important;
+}
+.ss-anime-page [class*="hover:bg-[#ff6b3d]"]:hover {
+  background-color: #6366f1 !important;
+}
+.ss-amfinder-page [class*="text-[#6bff9c]"],
+.ss-amfinder-page [class*="text-[#8effb2]"],
+.ss-amfinder-page [class*="text-[#7dff9f]"],
+.ss-amfinder-page [class*="text-[#5eff93]"],
+.ss-amfinder-page [class*="text-[#38f878]"],
+.ss-amfinder-page [class*="text-[#49ff85]"] {
+  color: var(--ss-accent) !important;
+}
+.ss-amfinder-page [class*="border-[#8effb2]"],
+.ss-amfinder-page [class*="border-[#6bff9c]"],
+.ss-amfinder-page [class*="border-[#5eff93]"] {
+  border-color: var(--ss-border-strong) !important;
+}
+.ss-amfinder-page [class*="bg-[#123820]"],
+.ss-amfinder-page [class*="bg-[#143d23]"],
+.ss-amfinder-page [class*="bg-[#07170d]"],
+.ss-amfinder-page [class*="bg-[#0c2616]"] {
+  background-color: var(--ss-surface) !important;
+}
+.ss-amfinder-page [class*="focus:border-[#6bff9c]"]:focus {
+  border-color: var(--ss-accent-strong) !important;
+}
