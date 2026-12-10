@@ -98,6 +98,17 @@ function platformLabel(value?: string): string {
     direct: 'Tautan Langsung',
     facebook: 'Facebook',
     twitter: 'X / Twitter',
+    x: 'X',
+    reddit: 'Reddit',
+    telegram: 'Telegram',
+    pinterest: 'Pinterest',
+    bluesky: 'Bluesky',
+    mastodon: 'Mastodon',
+    linkedin: 'LinkedIn',
+    snapchat: 'Snapchat',
+    kwai: 'Kwai',
+    twitch: 'Twitch',
+    vimeo: 'Vimeo',
     threads: 'Threads',
     capcut: 'CapCut',
     general: 'Sumber Eksternal',
@@ -246,7 +257,7 @@ export default function AMFinder() {
     setCopied('');
 
     if (!value) {
-      setError('Masukkan tautan video atau tautan preset terlebih dahulu.');
+      setError('Masukkan tautan post, video, atau tautan preset terlebih dahulu.');
       return;
     }
 
@@ -354,7 +365,7 @@ export default function AMFinder() {
           <section className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151b18]">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Source inspector</p><h2 className="mt-1 text-base font-semibold text-white">Masukkan tautan sumber</h2></div><AmFinderLensEmblem active={loading}/></div>
-              <form onSubmit={handleSearch} className="p-5 sm:p-6"><label htmlFor="amfinder-url" className="mb-2 block text-xs font-medium text-zinc-300">URL video atau tautan preset</label><div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Link2 size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="amfinder-url" type="url" value={url} onChange={(event)=>setUrl(event.target.value)} placeholder="https://www.tiktok.com/..." autoComplete="url" className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0d1111] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div><button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-5 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] disabled:cursor-not-allowed disabled:opacity-60">{loading?<LoaderCircle size={17} className="animate-spin"/>:<Sparkles size={17}/>} {loading?'Memindai...':'Analisis sumber'} {!loading&&<ArrowUpRight size={16}/>}</button></div><div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-zinc-500"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Deskripsi video</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Komentar & balasan</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Shortlink publik</span></div></form>
+              <form onSubmit={handleSearch} className="p-5 sm:p-6"><label htmlFor="amfinder-url" className="mb-2 block text-xs font-medium text-zinc-300">URL post, video, atau tautan preset</label><div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Link2 size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="amfinder-url" type="url" value={url} onChange={(event)=>setUrl(event.target.value)} placeholder="Tempel link TikTok, YouTube, Instagram, Reddit, Telegram, atau lainnya..." autoComplete="url" className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0d1111] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div><button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-5 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] disabled:cursor-not-allowed disabled:opacity-60">{loading?<LoaderCircle size={17} className="animate-spin"/>:<Sparkles size={17}/>} {loading?'Memindai...':'Analisis sumber'} {!loading&&<ArrowUpRight size={16}/>}</button></div><div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-zinc-500"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Deskripsi video</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Komentar & balasan</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Shortlink publik</span></div></form>
             </div>
             <aside className="grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-1"><div className="bg-[#151b18] p-5"><Film size={18} className="text-[#c6df75]"/><h3 className="mt-3 text-sm font-semibold text-white">Telusuri percakapan</h3><p className="mt-1 text-xs leading-5 text-zinc-500">Tautan bisa berada di komentar utama maupun sub-balasan.</p></div><div className="bg-[#151b18] p-5"><LockKeyhole size={18} className="text-[#c6df75]"/><h3 className="mt-3 text-sm font-semibold text-white">Password terdeteksi</h3><p className="mt-1 text-xs leading-5 text-zinc-500">Password yang ditemukan ditampilkan bersama preset.</p></div></aside>
           </section>
