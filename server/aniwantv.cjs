@@ -19,6 +19,26 @@ const BROWSER_HEADERS = {
 
 const ANIME_HOSTS = ["https://otakudesu.fit", "https://otakudesu.cloud"];
 
+function assertAllowedSourceUrl(value, allowedHosts) {
+  const parsed = new URL(value);
+  const allowed = allowedHosts.some((host) => {
+    const hostname = new URL(host).hostname.toLowerCase();
+    return parsed.hostname.toLowerCase() === hostname;
+  });
+
+  if (
+    parsed.protocol !== "https:" ||
+    !allowed ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.port && parsed.port !== "443")
+  ) {
+    throw new Error("Domain sumber tidak diizinkan.");
+  }
+
+  return parsed;
+}
+
 let cachedAnimeDirectory = null;
 let cachedAnimeDirTime = 0;
 
@@ -119,8 +139,12 @@ class VoratoonClient {
    * 2. Native HTTPS ke IP Anycast Cloudflare (Serverless-safe ketika curl tidak ada)
    * 3. cURL dengan DoH Google
    */
-  async requestHtml(url, headers = {}) {
+  async requestHtml(url, headers = {}, redirectCount = 0) {
     const targetUrl = url.startsWith("http") ? url : `${this.baseUrl}${url}`;
+    const parsedTarget = assertAllowedSourceUrl(targetUrl, [this.baseUrl]);
+    if (redirectCount > 3) {
+      throw new Error("[VoratoonClient] Batas redirect terlampaui.");
+    }
     const reqHeaders = {
       "User-Agent": this.userAgent,
       Accept:
@@ -133,9 +157,15 @@ class VoratoonClient {
     try {
       const res = await fetch(targetUrl, {
         headers: reqHeaders,
-        redirect: "follow",
+        redirect: "manual",
         signal: AbortSignal.timeout(6000),
       });
+
+      if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.get("location")) {
+        const nextUrl = new URL(res.headers.get("location"), targetUrl).toString();
+        assertAllowedSourceUrl(nextUrl, [this.baseUrl]);
+        return this.requestHtml(nextUrl, headers, redirectCount + 1);
+      }
 
       if (res.ok) {
         const text = await res.text();
@@ -146,7 +176,7 @@ class VoratoonClient {
     // 2. Native HTTPS via Cloudflare Anycast IP (Bekerja di Vercel Serverless tanpa butuh binary curl)
     try {
       const htmlViaCf = await new Promise((resolve, reject) => {
-        const parsed = new URL(targetUrl);
+        const parsed = parsedTarget;
         const cfIp = VoratoonClient.CLOUDFLARE_IPS[0];
         const req = https.request(
           {
@@ -167,11 +197,10 @@ class VoratoonClient {
               res.statusCode < 400 &&
               res.headers.location
             ) {
-              const nextUrl = new URL(
-                res.headers.location,
-                targetUrl
-              ).toString();
-              return resolve(this.requestHtml(nextUrl, headers));
+              const nextUrl = new URL(res.headers.location, targetUrl).toString();
+              assertAllowedSourceUrl(nextUrl, [this.baseUrl]);
+              res.resume();
+              return resolve(this.requestHtml(nextUrl, headers, redirectCount + 1));
             }
             const chunks = [];
             res.on("data", (c) => chunks.push(c));
@@ -198,10 +227,11 @@ class VoratoonClient {
     // 3. Failover cURL dengan Cloudflare Anycast IP & DoH
     return new Promise((resolve, reject) => {
       const cfIp = VoratoonClient.CLOUDFLARE_IPS[0];
-      const parsed = new URL(targetUrl);
+      const parsed = parsedTarget;
       const args = [
         "-s",
-        "-L",
+        "--max-redirs",
+        "0",
         "--compressed",
         "--resolve",
         `${parsed.hostname}:443:${cfIp}`,
@@ -533,17 +563,25 @@ const voratoon = new VoratoonClient();
 // BAGIAN 2: ANIME SUB INDO (OTAKUDESU MULTI-PAGE + DEEP SEARCH)
 // ============================================================================
 
-async function fetchHtmlFast(targetUrl, timeoutMs = 5500) {
-  const parsed = new URL(targetUrl);
-  const res = await fetch(targetUrl, {
+async function fetchHtmlFast(targetUrl, timeoutMs = 5500, allowedHosts = ANIME_HOSTS, redirectCount = 0) {
+  const parsed = assertAllowedSourceUrl(targetUrl, allowedHosts);
+  if (redirectCount > 3) throw new Error("Batas redirect sumber anime terlampaui.");
+
+  const res = await fetch(parsed.toString(), {
     method: "GET",
     headers: {
       ...BROWSER_HEADERS,
       Referer: `${parsed.origin}/`,
     },
-    redirect: "follow",
+    redirect: "manual",
     signal: AbortSignal.timeout(timeoutMs),
   });
+
+  if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.get("location")) {
+    const nextUrl = new URL(res.headers.get("location"), parsed).toString();
+    return fetchHtmlFast(nextUrl, timeoutMs, allowedHosts, redirectCount + 1);
+  }
+
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.text();
 }
@@ -551,14 +589,14 @@ async function fetchHtmlFast(targetUrl, timeoutMs = 5500) {
 async function fetchWithMirrors(pathOrUrl, hostList, timeoutMs = 5500) {
   if (/^https?:\/\//i.test(pathOrUrl)) {
     try {
-      return await fetchHtmlFast(pathOrUrl, timeoutMs);
+      return await fetchHtmlFast(pathOrUrl, timeoutMs, hostList);
     } catch (firstErr) {
       const parsed = new URL(pathOrUrl);
       const rel = parsed.pathname + parsed.search;
       for (const h of hostList) {
         if (h.includes(parsed.hostname)) continue;
         try {
-          return await fetchHtmlFast(`${h}${rel}`, timeoutMs);
+          return await fetchHtmlFast(`${h}${rel}`, timeoutMs, hostList);
         } catch {}
       }
       throw firstErr;
@@ -568,7 +606,7 @@ async function fetchWithMirrors(pathOrUrl, hostList, timeoutMs = 5500) {
   let lastErr = null;
   for (const host of hostList) {
     try {
-      return await fetchHtmlFast(`${host}${pathOrUrl}`, timeoutMs);
+      return await fetchHtmlFast(`${host}${pathOrUrl}`, timeoutMs, hostList);
     } catch (err) {
       lastErr = err;
     }
