@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, classifyLink } = require("./amfinder-song-search.cjs");
+const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, classifyLink } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -85,4 +85,39 @@ test("parses public YouTube Innertube video search renderers", () => {
   assert.equal(videos[0].author, "Preset Creator");
   assert.equal(videos[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
   assert.equal(videos[0].platformId, "youtube");
+});
+
+
+test("parses TikTok public search hydration data into video candidates", () => {
+  const payload = {
+    itemList: { items: [{
+      itemStruct: {
+        id: "7351234567890123456",
+        desc: "Those Eyes #alightmotionpreset",
+        author: { uniqueId: "preset.creator" },
+        video: { cover: "https://example.test/cover.jpg" },
+      },
+    }] },
+  };
+  const videos = collectTikTokVideosFromObject(payload, "Those Eyes");
+  assert.equal(videos.length, 1);
+  assert.match(videos[0].url, /@preset\.creator\/video\/7351234567890123456$/);
+  assert.match(videos[0].description, /#alightmotionpreset/);
+});
+
+test("parses TikTok public search HTML when hydration JSON is present", () => {
+  const payload = {
+    itemList: { items: [{
+      itemStruct: {
+        id: "7351234567890123456",
+        desc: "Memory Reboot preset",
+        author: { uniqueId: "am.creator" },
+      },
+    }] },
+  };
+  const html = '<html><script id="SIGI_STATE" type="application/json">' +
+    JSON.stringify(payload) + '</script></html>';
+  const videos = collectTikTokVideosFromHtml(html, "Memory Reboot");
+  assert.equal(videos.length, 1);
+  assert.match(videos[0].url, /@am\.creator\/video\/7351234567890123456$/);
 });
