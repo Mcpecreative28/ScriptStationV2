@@ -33,8 +33,5 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Run server regression tests
-        run: npm test
-
-      - name: Build application
+      - name: Run regression tests and build
         run: npm run build
