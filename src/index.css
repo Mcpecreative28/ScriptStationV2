@@ -567,3 +567,14 @@ body { background: #0a100d; }
   .ss-home-hero { border-radius: 22px !important; }
   .ss-home-hero h1 { max-width: 10ch; font-size: clamp(2.8rem,14vw,4.2rem); }
 }
+
+
+/* Comfortable reading width and quieter AM Finder surfaces. */
+.ss-amfinder-page > div { max-width: 68rem; }
+.ss-amfinder-page .ss-am-discovery { box-shadow: 0 14px 36px rgba(0,0,0,.14); }
+.ss-amfinder-page details > summary { list-style-position: inside; }
+.ss-amfinder-page details > summary::marker { color: var(--ss-accent); }
+@media (max-width: 640px) {
+  .ss-amfinder-page { padding-left: 14px; padding-right: 14px; }
+  .ss-amfinder-page .ss-am-discovery { border-radius: 14px; }
+}
