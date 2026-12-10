@@ -1,6 +1,8 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
+export const config = { maxDuration: 60 };
+
 const NEXRAY_BASE = 'https://api.nexray.eu.cc/downloader/';
 const THERESA_URL = 'https://api.theresav.eu/api/download/threads';
 
