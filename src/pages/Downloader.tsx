@@ -394,7 +394,13 @@ export default function Downloader() {
 
   const selected = SERVICES.find((service) => service.id === serviceId) ?? SERVICES[0];
 
-  function selectService(id: ServiceId) {\n    const nextService = SERVICES.find((service) => service.id === id);\n    if (nextService?.resolutions && !nextService.resolutions.includes(resolution)) {\n      setResolution(nextService.resolutions.includes('720') ? '720' : nextService.resolutions[0]);\n    }\n    setServiceId(id);\n    setError('');
+  function selectService(id: ServiceId) {
+    const nextService = SERVICES.find((service) => service.id === id);
+    if (nextService?.resolutions && !nextService.resolutions.includes(resolution)) {
+      setResolution(nextService.resolutions.includes('720') ? '720' : nextService.resolutions[0]);
+    }
+    setServiceId(id);
+    setError('');
     setResult(null);
     setShowDetails(false);
   }
