@@ -18,7 +18,7 @@ const RESOLVER_HOSTS = [
 function isAllowedResolverUrl(value) {
   try {
     const parsed = new URL(value);
-    const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
     return (
       parsed.protocol === "https:" &&
       !parsed.username &&
