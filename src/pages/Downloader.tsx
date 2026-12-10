@@ -444,8 +444,23 @@ export default function Downloader() {
 
       if (selected.resolutions) params.set('resolusi', resolution);
 
-      const response = await fetch(`/api/downloader?${params.toString()}`);
-      const payload: unknown = await response.json();
+      const response = await fetch(`/api/downloader?${params.toString()}`, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(55000),
+      });
+      const raw = await response.text();
+
+      if (!raw.trim()) {
+        throw new Error(`Provider mengembalikan respons kosong (HTTP ${response.status}).`);
+      }
+
+      let payload: unknown;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        throw new Error(`Respons provider tidak valid (HTTP ${response.status}). Coba lagi beberapa saat.`);
+      }
 
       if (!response.ok || (isRecord(payload) && payload.success === false)) {
         const message = isRecord(payload)
