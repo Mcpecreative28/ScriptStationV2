@@ -253,8 +253,11 @@ class VoratoonClient {
       }
     }
 
-    for (const chunk of chunks) {
-      const found = scanJsonObjects(chunk) || parseFlightPayload(chunk);
+    // Next.js may split one Flight row across several push() calls.
+    // Reassemble text chunks before parsing so chunk boundaries are irrelevant.
+    if (chunks.length) {
+      const flightStream = chunks.join("");
+      const found = scanJsonObjects(flightStream) || parseFlightPayload(flightStream);
       if (found) return found;
     }
 
