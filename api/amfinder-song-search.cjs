@@ -67,8 +67,8 @@ function normalizeSearchTerms(song) {
   return { clean, words };
 }
 function buildPlatformQueries(song, platform) {
-  const { clean, words } = normalizeSearchTerms(song);
   if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
+  const { clean, words } = normalizeSearchTerms(song);
   const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
   const { tags } = buildSongHashtags(clean);
   const context = "(alight motion OR alightmotion OR preset OR xml OR velocity OR edit)";
