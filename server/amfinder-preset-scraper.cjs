@@ -202,7 +202,7 @@ function detectPlatform(url) {
   if (/t\.me|telegram\.me/i.test(u)) return "telegram";
   if (/pinterest\.com|pin\.it/i.test(u)) return "pinterest";
   if (/bsky\.app/i.test(u)) return "bluesky";
-  try { if (MASTODON_HOSTS.has(new URL(u).hostname.replace(/^www\\./, ""))) return "mastodon"; } catch {}
+  try { if (MASTODON_HOSTS.has(new URL(u).hostname.replace("www.", ""))) return "mastodon"; } catch {}
   if (/linkedin\.com/i.test(u)) return "linkedin";
   if (/snapchat\.com/i.test(u)) return "snapchat";
   if (/kwai\.com|kwai-video\.com/i.test(u)) return "kwai";
