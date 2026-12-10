@@ -52,3 +52,16 @@ test("returns null for unrelated HTML", () => {
     null
   );
 });
+
+test("resolves referenced rows from a raw React Flight response", () => {
+  const expected = {
+    series: [{ id: "series-rsc", data: { slug: "rsc", title: "RSC result" } }],
+    seriesMeta: { page: 1, lastPage: 2 },
+  };
+  const body = [
+    '0:{"props":"$1"}',
+    `1:${JSON.stringify(expected)}`,
+  ].join("\n");
+
+  assert.deepEqual(VoratoonClient.extractInitialData(body), expected);
+});
