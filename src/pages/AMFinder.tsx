@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
-  CircleAlert,
   Copy,
   ExternalLink,
   FileCode2,

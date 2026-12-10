@@ -13,13 +13,11 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowRight,
-  CheckCircle2,
   Command,
   Fingerprint,
   Loader2,
   LockKeyhole,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 
 import Shell from '../components/Shell';
@@ -121,33 +119,6 @@ export default function Login() {
         </div>
       </main>
     </Shell>
-  );
-}
-
-function Feature({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex items-center gap-4 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-4">
-      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-violet-300/10 bg-violet-400/[0.08] text-violet-300">
-        {icon}
-      </div>
-
-      <div>
-        <p className="text-sm font-medium text-zinc-200">
-          {title}
-        </p>
-        <p className="mt-1 text-xs leading-5 text-zinc-500">
-          {description}
-        </p>
-      </div>
-    </div>
   );
 }
 
