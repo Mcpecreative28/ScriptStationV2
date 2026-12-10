@@ -68,7 +68,15 @@ function collectInnertubeVideos(payload, query) {
 async function searchYouTubeVideos(query) {
   const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36", Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/" },
+    headers: {
+      ...BROWSER_HEADERS,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/plain, */*",
+      Origin: "https://www.youtube.com",
+      Referer: "https://www.youtube.com/",
+      "X-Youtube-Client-Name": "1",
+      "X-Youtube-Client-Version": "2.20241202.00.00",
+    },
     body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } }, query }),
     signal: AbortSignal.timeout(6500),
   });
@@ -94,7 +102,7 @@ function collectTikTokVideosFromObject(payload, query) {
     const desc = candidate.desc || candidate.description || "";
     const author = candidate.author || candidate.authorInfo || {};
     const uniqueId = author.uniqueId || author.unique_id || author.unique_id_str || "";
-    if (/^\\d{10,25}$/.test(id) && typeof desc === "string" && uniqueId && !seen.has(id)) {
+    if (/^\d{10,25}$/.test(id) && typeof desc === "string" && uniqueId && !seen.has(id)) {
       seen.add(id);
       const cover = candidate.video?.cover || candidate.video?.originCover || candidate.video?.dynamicCover || "";
       found.push({
@@ -116,14 +124,14 @@ function collectTikTokVideosFromObject(payload, query) {
 
 function collectTikTokVideosFromHtml(html, query) {
   const output = [], seen = new Set();
-  const scripts = String(html || "").match(/<script[^>]+id=["'](?:SIGI_STATE|__UNIVERSAL_DATA_FOR_REHYDRATION__)["'][^>]*>[\\s\\S]*?<\\/script>/gi) || [];
+  const scripts = String(html || "").match(/<script[^>]+id=["'](?:SIGI_STATE|__UNIVERSAL_DATA_FOR_REHYDRATION__)["'][^>]*>[\s\S]*?<\/script>/gi) || [];
   for (const script of scripts) {
     const start = script.indexOf(">");
     const end = script.lastIndexOf("</script>");
     if (start < 0 || end <= start) continue;
     try { output.push(...collectTikTokVideosFromObject(JSON.parse(script.slice(start + 1, end)), query)); } catch {}
   }
-  const anchorPattern = /href=["']\\/@([a-zA-Z0-9._-]+)\\/video\\/(\\d{10,25})[^"']*["']/gi;
+  const anchorPattern = /href=["']\/@([a-zA-Z0-9._-]+)\/video\/(\d{10,25})[^"']*["']/gi;
   for (const match of String(html || "").matchAll(anchorPattern)) {
     const id = match[2];
     if (seen.has(id) || output.some((item) => item.url.endsWith("/" + id))) continue;
