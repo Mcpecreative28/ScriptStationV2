@@ -15,7 +15,7 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
 test("query combines song name, hashtags, and platform scope", () => {
   const query = buildPlatformQuery("Memory Reboot", "tiktok");
   assert.match(query, /site:tiktok\.com/);
-  assert.match(query, /#alightmotionpreset/);
+  assert.doesNotMatch(query, /#alightmotionpreset/);
   assert.doesNotMatch(query, /#memoryreboot/);
   assert.match(query, /Memory Reboot/);
   assert.throws(() => buildPlatformQuery("x", "unknown"), /Platform tidak didukung/);
@@ -54,7 +54,7 @@ test("only accepts results containing one of the preset-specific hashtags", () =
   assert.equal(containsPresetHashtag("video #amazing bukan preset"), false);
 });
 
-test("RSS parser filters out videos without a preset hashtag", () => {
+test("RSS discovery keeps candidates even before preset verification", () => {
   const xml = `<rss><channel>
     <item><title>Those Eyes #alightmotionpreset</title><link>https://www.tiktok.com/@edit/video/123</link><description>XML preset</description></item>
     <item><title>Those Eyes edit biasa</title><link>https://www.tiktok.com/@edit/video/456</link><description>#fyp #viral</description></item>
