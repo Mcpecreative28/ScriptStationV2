@@ -552,44 +552,43 @@ export default function Downloader() {
             </div>
           </header>
 
-          <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            {SERVICES.map((service) => {
-              const active = serviceId === service.id;
-              const Icon = service.group === 'Audio'
-                ? Music2
-                : service.group === 'Semua'
-                  ? Sparkles
-                  : service.id.startsWith('instagram')
-                    ? Camera
-                    : Video;
-
-              return (
-                <button
-                  key={service.id}
-                  type="button"
-                  onClick={() => selectService(service.id)}
-                  aria-pressed={active}
-                  className={`rounded-2xl border p-3.5 text-left transition-colors sm:p-4 ${
-                    active
-                      ? 'border-violet-300/50 bg-violet-400/[0.12]'
-                      : 'border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className={`grid h-10 w-10 place-items-center rounded-xl border ${
+          <section className="mb-6 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0c1018]">
+            <div className="flex flex-col gap-2 border-b border-white/[0.07] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-zinc-600">Provider</p>
+                <p className="mt-1 text-sm font-medium text-zinc-200">Pilih sumber media</p>
+              </div>
+              <p className="text-xs text-zinc-500">{selected.name} dipilih</p>
+            </div>
+            <div className="flex gap-2 overflow-x-auto p-3 scrollbar sm:flex-wrap sm:overflow-visible sm:p-4">
+              {SERVICES.map((service) => {
+                const active = serviceId === service.id;
+                const Icon = service.group === 'Audio'
+                  ? Music2
+                  : service.group === 'Semua'
+                    ? Sparkles
+                    : service.id.startsWith('instagram')
+                      ? Camera
+                      : Video;
+                return (
+                  <button
+                    key={service.id}
+                    type="button"
+                    onClick={() => selectService(service.id)}
+                    aria-pressed={active}
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl border px-3.5 text-left transition sm:min-h-12 sm:px-4 ${
                       active
-                        ? 'border-violet-300/20 bg-violet-300/10 text-violet-200'
-                        : 'border-white/[0.08] bg-white/[0.04] text-zinc-400'
-                    }`}>
-                      <Icon size={19} />
-                    </span>
-                    {active && <CheckCircle2 size={16} className="text-cyan-200" />}
-                  </div>
-                  <p className="text-sm font-semibold">{service.name}</p>
-                  <p className="mt-1 text-xs leading-5 text-zinc-500">{service.description}</p>
-                </button>
-              );
-            })}
+                        ? 'border-indigo-300/40 bg-indigo-300/[0.12] text-indigo-100 shadow-[inset_0_1px_rgba(255,255,255,.08)]'
+                        : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:bg-white/[0.05] hover:text-zinc-100'
+                    }`}
+                  >
+                    <Icon size={16} className="shrink-0" />
+                    <span className="text-xs font-medium">{service.name}</span>
+                    {active && <CheckCircle2 size={14} className="text-indigo-200" />}
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">

@@ -416,117 +416,72 @@ export default function Home() {
   return (
     <Shell>
       <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
-        <section className="ss-home-hero relative isolate overflow-hidden rounded-[2rem] border border-white/[0.09] bg-[#0d1119] px-5 py-9 shadow-[0_28px_90px_rgba(0,0,0,.22)] sm:px-9 sm:py-12 lg:px-12 lg:py-14">
-          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-            <div className="absolute -right-24 -top-28 h-72 w-72 rounded-full bg-white/[0.055] blur-[100px]" />
-            <div className="absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-indigo-400/[0.045] blur-[100px]" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/[0.025] via-transparent to-transparent" />
-            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+        <section className="ss-home-hero relative isolate overflow-hidden rounded-[1.75rem] border border-white/[0.09] bg-[#0b0e14] shadow-[0_28px_90px_rgba(0,0,0,.25)]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <div className="absolute right-[-8rem] top-[-10rem] h-[26rem] w-[26rem] rounded-full border border-indigo-300/[0.08]" />
+            <div className="absolute right-[-4rem] top-[-6rem] h-[18rem] w-[18rem] rounded-full border border-indigo-300/[0.08]" />
+            <div className="absolute inset-y-0 left-[58%] hidden w-px bg-gradient-to-b from-transparent via-white/[0.09] to-transparent lg:block" />
           </div>
-
-          <div className="grid items-center gap-10 lg:grid-cols-[1fr_0.65fr] lg:gap-12">
-            <div className="min-w-0 animate-[home-card-in_0.65s_ease-out_both]">
-              <div className="mb-6 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.045] px-3.5 py-2 text-xs text-zinc-400">
-                <Sparkles size={14} className="shrink-0 text-zinc-200" />
-                <span>Open Developer Ecosystem</span>
+          <div className="relative grid lg:grid-cols-[1.12fr_.88fr]">
+            <div className="flex min-w-0 flex-col justify-between p-6 sm:p-9 lg:min-h-[440px] lg:p-12">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.2em] text-indigo-200/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-300" />
+                  ScriptStation / Community Hub
+                </div>
+                <h1 className="mt-8 max-w-[12ch] text-[clamp(2.8rem,7vw,5.8rem)] font-semibold leading-[.94] tracking-[-.075em] text-white">
+                  Temukan.
+                  <span className="block text-zinc-500">Gunakan.</span>
+                  <span className="block text-indigo-200">Bagikan.</span>
+                </h1>
+                <p className="mt-7 max-w-xl text-sm leading-7 text-zinc-400 sm:text-base">
+                  Kumpulan script, snippet, tools, dan ruang komunitas yang dibangun bersama developer.
+                </p>
               </div>
-
-              <h1 className="max-w-3xl text-[clamp(2.8rem,8vw,5.5rem)] font-semibold leading-[0.98] tracking-[-0.065em]">
-                Build.
-                <br />
-                <span className="bg-gradient-to-r from-white via-zinc-300 to-zinc-600 bg-clip-text text-transparent">
-                  Share. Discover.
-                </span>
-              </h1>
-
-              <p className="mt-6 max-w-2xl text-sm leading-7 text-zinc-400 sm:mt-7 sm:text-base sm:leading-8 lg:text-lg">
-                Tempat publik untuk menemukan scripts, snippets,
-                Baileys resources, tools digital, dan komunitas
-                developer dalam satu hub.
-              </p>
-
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  to="/scripts"
-                  className="group inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition duration-300 hover:-translate-y-0.5 hover:bg-zinc-200 motion-reduce:transform-none motion-reduce:transition-none min-[560px]:flex-none"
-                >
-                  Explore Resources
-                  <ArrowRight
-                    size={17}
-                    className="transition duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none"
-                  />
+              <div className="mt-9 flex flex-wrap gap-2.5">
+                <Link to="/scripts" className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-zinc-100 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-white">
+                  Jelajahi resource <ArrowRight size={16} />
                 </Link>
-
-                <Link
-                  to="/scripts/upload"
-                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-5 py-3 text-sm font-semibold text-zinc-200 transition duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07] motion-reduce:transform-none motion-reduce:transition-none min-[560px]:flex-none"
-                >
-                  <Upload size={17} />
-                  Upload Resource
+                <Link to="/scripts/upload" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/10 px-5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:bg-white/[0.04]">
+                  <Upload size={16} /> Bagikan karya
                 </Link>
-
-                <Link
-                  to="/downloader"
-                  className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-violet-300/15 bg-violet-300/[0.07] px-5 py-3 text-sm font-semibold text-violet-100 transition duration-300 hover:-translate-y-0.5 hover:border-violet-300/30 hover:bg-violet-300/[0.12] motion-reduce:transform-none motion-reduce:transition-none min-[560px]:flex-none"
-                >
-                  <Download size={17} />
-                  Downloader Hub
-                  <ArrowRight size={15} />
-                </Link>
-              </div>
-
-              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-500">
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
-                  Community-driven
-                </span>
-
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck size={13} />
-                  Moderated resources
-                </span>
               </div>
             </div>
-
-            <aside className="relative min-w-0 rounded-[1.6rem] border border-white/[0.09] bg-black/20 p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
+            <div className="relative flex min-w-0 flex-col justify-between border-t border-white/[0.08] bg-white/[0.018] p-5 sm:p-7 lg:border-l-0 lg:border-t-0 lg:p-8">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">Workspace</p>
-                  <h2 className="mt-1 text-base font-semibold text-zinc-100">Mulai dari sini</h2>
+                  <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-zinc-600">Directory</p>
+                  <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">Ruang kerja</h2>
                 </div>
-                <span className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.06] px-2.5 py-1 text-[10px] text-emerald-200/80">4 tools</span>
+                <span className="font-mono text-[10px] text-zinc-600">SS / 02</span>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                <Link to="/amfinder" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><ScanSearch size={18} /></span>
-                  <span className="mt-4 block text-sm font-medium text-zinc-100">AMFinder</span>
-                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Cari preset Alight Motion</span>
-                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+              <div className="mt-6 divide-y divide-white/[0.07] border-y border-white/[0.07]">
+                <Link to="/snippets" className="group flex items-center gap-4 py-4 transition hover:pl-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-zinc-300"><Code2 size={18} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-zinc-100">Snippets</span><span className="mt-1 block text-xs text-zinc-500">Potongan kode siap pakai</span></span>
+                  <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
                 </Link>
-                <Link to="/downloader" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-300/10 text-sky-200"><Download size={18} /></span>
-                  <span className="mt-4 block text-sm font-medium text-zinc-100">Downloader</span>
-                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Ambil media dari tautan</span>
-                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                <Link to="/baileys" className="group flex items-center gap-4 py-4 transition hover:pl-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-zinc-300"><Database size={18} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-zinc-100">Baileys</span><span className="mt-1 block text-xs text-zinc-500">Modul dan integrasi WhatsApp</span></span>
+                  <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
                 </Link>
-                <Link to="/anime" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-300/10 text-rose-200"><Eye size={18} /></span>
-                  <span className="mt-4 block text-sm font-medium text-zinc-100">Anime</span>
-                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Jelajahi katalog anime</span>
-                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                <Link to="/downloader" className="group flex items-center gap-4 py-4 transition hover:pl-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-indigo-300/15 bg-indigo-300/[0.07] text-indigo-200"><Download size={18} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-zinc-100">Downloader</span><span className="mt-1 block text-xs text-zinc-500">Media dari layanan yang didukung</span></span>
+                  <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
                 </Link>
-                <Link to="/rooms" className="group rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-white/20 hover:bg-white/[0.06]">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-300/10 text-emerald-200"><Users size={18} /></span>
-                  <span className="mt-4 block text-sm font-medium text-zinc-100">Public Rooms</span>
-                  <span className="mt-1 block text-[11px] leading-4 text-zinc-500">Ngobrol dengan komunitas</span>
-                  <ArrowRight size={14} className="mt-3 text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
+                <Link to="/rooms" className="group flex items-center gap-4 py-4 transition hover:pl-2">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-zinc-300"><Users size={18} /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-zinc-100">Community Rooms</span><span className="mt-1 block text-xs text-zinc-500">Diskusi terbuka komunitas</span></span>
+                  <ArrowRight size={16} className="text-zinc-600 transition group-hover:translate-x-1 group-hover:text-white" />
                 </Link>
               </div>
-              <Link to="/search" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 text-xs text-zinc-400 transition hover:border-white/20 hover:text-white">
-                <span className="inline-flex items-center gap-2"><Search size={14} /> Cari di seluruh ScriptStation</span>
-                <ArrowRight size={14} />
+              <Link to="/search" className="mt-5 inline-flex min-h-11 items-center justify-between gap-3 rounded-xl border border-white/[0.09] bg-black/20 px-4 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white">
+                <span className="inline-flex items-center gap-2"><Search size={14} /> Cari semua konten</span>
+                <span className="font-mono text-[10px] text-zinc-600">/search</span>
               </Link>
-            </aside>
+            </div>
           </div>
         </section>
 
