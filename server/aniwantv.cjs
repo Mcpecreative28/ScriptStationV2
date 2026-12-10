@@ -160,6 +160,84 @@ class VoratoonClient {
       return null;
     }
 
+    function parseFlightPayload(source) {
+      const rows = new Map();
+
+      for (const line of source.split(/\r?\n/)) {
+        const separator = line.indexOf(":");
+        if (separator <= 0) continue;
+
+        const id = line.slice(0, separator);
+        if (!/^[0-9a-f]+$/i.test(id)) continue;
+
+        const payload = line.slice(separator + 1);
+        if (!payload || payload[0] === "T") continue;
+
+        try {
+          rows.set(id, JSON.parse(payload));
+        } catch {
+          // Flight rows may include non-JSON protocol records.
+        }
+      }
+
+      function resolveReferences(value, resolving = new Set(), depth = 0) {
+        if (depth > 32) return value;
+
+        if (typeof value === "string") {
+          if (value === "$undefined") return null;
+          if (value.startsWith("$")) return value.slice(1);
+          if (value.startsWith("$D")) return value.slice(2);
+          if (value.startsWith("$n")) return value.slice(2);
+
+          const reference = /^\$(?:L|@)?([0-9a-f]+)(?::(.*))?$/i.exec(value);
+          if (!reference) return value;
+
+          const id = reference[1];
+          if (resolving.has(id) || !rows.has(id)) return value;
+
+          let resolved = rows.get(id);
+          const path = reference[2];
+          if (path) {
+            for (const segment of path.split(":")) {
+              if (resolved && typeof resolved === "object") {
+                resolved = Array.isArray(resolved)
+                  ? resolved[Number(segment)]
+                  : resolved[segment];
+              } else {
+                return value;
+              }
+            }
+          }
+
+          const nextResolving = new Set(resolving);
+          nextResolving.add(id);
+          return resolveReferences(resolved, nextResolving, depth + 1);
+        }
+
+        if (Array.isArray(value)) {
+          return value.map((item) => resolveReferences(item, resolving, depth + 1));
+        }
+
+        if (value && typeof value === "object") {
+          return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [
+              key,
+              resolveReferences(item, resolving, depth + 1),
+            ])
+          );
+        }
+
+        return value;
+      }
+
+      for (const row of rows.values()) {
+        const found = findCandidate(resolveReferences(row));
+        if (found) return found;
+      }
+
+      return null;
+    }
+
     const chunks = [];
     const pushRegex = /self\.__next_f\.push\(\s*(\[[\s\S]*?\])\s*\)/g;
     let match;
@@ -176,9 +254,12 @@ class VoratoonClient {
     }
 
     for (const chunk of chunks) {
-      const found = scanJsonObjects(chunk);
+      const found = scanJsonObjects(chunk) || parseFlightPayload(chunk);
       if (found) return found;
     }
+
+    const flightData = parseFlightPayload(html);
+    if (flightData) return flightData;
 
     const nextDataMatch = html.match(
       /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i
@@ -210,8 +291,8 @@ class VoratoonClient {
     }
     const reqHeaders = {
       "User-Agent": this.userAgent,
-      Accept:
-        "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+      Accept: "text/x-component, text/html;q=0.9, */*;q=0.8",
+      RSC: "1",
       "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
       ...headers,
     };
