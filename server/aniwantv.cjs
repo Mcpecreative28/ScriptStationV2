@@ -161,7 +161,7 @@ class VoratoonClient {
     }
 
     const chunks = [];
-    const pushRegex = /self\\.__next_f\\.push\\(\\s*(\\[[\\s\\S]*?\\])\\s*\\)/g;
+    const pushRegex = /self\.__next_f\.push\(\s*(\[[\s\S]*?\])\s*\)/g;
     let match;
 
     while ((match = pushRegex.exec(html)) !== null) {
@@ -181,7 +181,7 @@ class VoratoonClient {
     }
 
     const nextDataMatch = html.match(
-      /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\\s\\S]*?)<\\/script>/i
+      /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i
     );
 
     if (nextDataMatch) {
