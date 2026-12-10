@@ -222,11 +222,17 @@ async function searchSongPresets(song, platforms, scanVideo) {
     return { source, result: response.result };
   });
   const presetMap = new Map(), linkMap = new Map();
-  const videoReports = [];\n  const scanFailures = [];
+  const videoReports = [];
+  const scanFailures = [];
   for (const entry of scans) {
-    if (entry.error) continue;
+    if (entry.error) {
+      scanFailures.push({ url: entry.item?.url || "", platform: entry.item?.platform || "", error: entry.error });
+      continue;
+    }
     const { source, result } = entry;
-    videoReports.push({
+    const presetEvidence = (result.presetLinks || []).length > 0 ||
+      containsPresetHashtag([source.title, source.description, result.video?.title, result.video?.description].filter(Boolean).join(" "));
+    if (presetEvidence) videoReports.push({
       title: result.video?.title || source.title,
       url: result.videoUrl || source.url,
       platform: source.platform,
