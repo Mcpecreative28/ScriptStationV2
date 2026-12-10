@@ -540,7 +540,7 @@ export default function Home() {
             </div>
 
             <span className="text-xs text-zinc-600">
-              {statsLoading ? 'Memperbarui data...' : 'Data dari server'}
+              {statsLoading ? 'Memperbarui data...' : siteStats ? 'Data dari server' : 'Statistik tidak tersedia'}
             </span>
           </div>
 
