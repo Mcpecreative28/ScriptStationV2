@@ -37,6 +37,7 @@ import {
 } from 'firebase/auth';
 
 import Shell from '../components/Shell';
+import { usePersistentState } from '../lib/use-persistent-state';
 import { auth } from '../lib/firebase';
 
 type Product = {
@@ -102,8 +103,8 @@ export default function Marketplace() {
 
   const [isAdmin, setIsAdmin] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
+  const [search, setSearch] = usePersistentState('ss:v2:marketplace:search', '');
+  const [category, setCategory] = usePersistentState('ss:v2:marketplace:category', 'All');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -112,8 +113,8 @@ export default function Marketplace() {
   const [deletingId, setDeletingId] = useState('');
 
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [form, setForm] = useState<ProductForm>(emptyForm);
-  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = usePersistentState<ProductForm>('ss:v2:marketplace:draft', emptyForm);
+  const [showForm, setShowForm] = usePersistentState('ss:v2:marketplace:form-open', false);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(
     null,
   );

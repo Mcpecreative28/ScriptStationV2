@@ -5,6 +5,8 @@ import type { Resource } from '../data/mock';
 import { db } from '../lib/firebase';
 import ResourceCard from '../components/ResourceCard';
 import Shell from '../components/Shell';
+import { ResourceGridSkeleton } from '../components/Skeleton';
+import { usePersistentState } from '../lib/use-persistent-state';
 
 type FirestoreResource = {
   title?: string; description?: string; category?: string; resourceType?: string;
@@ -42,8 +44,8 @@ function timestampToMillis(value: unknown) {
 
 export default function Search() {
   const [resources, setResources] = useState<Resource[]>([]);
-  const [search, setSearch] = useState('');
-  const [kindFilter, setKindFilter] = useState<KindFilter>('All');
+  const [search, setSearch] = usePersistentState('ss:v2:global-search:query', '');
+  const [kindFilter, setKindFilter] = usePersistentState<KindFilter>('ss:v2:global-search:kind', 'All');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -141,9 +143,7 @@ export default function Search() {
           </div>
         </section>
 
-        {loading && <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((item) => <div key={item} className="glass h-72 animate-pulse rounded-3xl" />)}
-        </div>}
+        {loading && <ResourceGridSkeleton count={6} />}
 
         {!loading && error && <div className="mt-8 rounded-3xl border border-red-400/20 bg-red-400/5 p-6 text-sm text-red-300">{error}</div>}
 

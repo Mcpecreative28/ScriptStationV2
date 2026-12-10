@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import { usePersistentState } from '../lib/use-persistent-state';
 
 type AniWanAnimeItem = {
   title: string;
@@ -202,9 +203,9 @@ const LIQUID_CARD =
   'group relative overflow-hidden rounded-[22px] border border-white/[0.11] bg-[linear-gradient(145deg,rgba(255,255,255,0.08),rgba(15,23,42,0.45))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_32px_rgba(0,0,0,0.35)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-teal-300/40';
 
 export default function AniWan() {
-  const [activeTab, setActiveTab] = useState<
+  const [activeTab, setActiveTab] = usePersistentState<
     'home' | 'search' | 'komik' | 'schedule' | 'history'
-  >('home');
+  >('ss:v2:aniwan:tab', 'home');
 
   // Data Feeds & Pagination
   const [animeFeed, setAnimeFeed] = useState<AniWanAnimeItem[]>([]);
@@ -218,30 +219,28 @@ export default function AniWan() {
   const [loadingMoreComics, setLoadingMoreComics] = useState(false);
 
   // Filter Katalog Komik VoraToon
-  const [comicSort, setComicSort] = useState('new');
-  const [comicFormat, setComicFormat] = useState('');
-  const [comicStatus, setComicStatus] = useState('');
+  const [comicSort, setComicSort] = usePersistentState('ss:v2:aniwan:comic-sort', 'new');
+  const [comicFormat, setComicFormat] = usePersistentState('ss:v2:aniwan:comic-format', '');
+  const [comicStatus, setComicStatus] = usePersistentState('ss:v2:aniwan:comic-status', '');
 
   // Jadwal Rilis Ganda (Anime & Komik)
-  const [scheduleType, setScheduleType] = useState<'anime' | 'komik'>('anime');
+  const [scheduleType, setScheduleType] = usePersistentState<'anime' | 'komik'>('ss:v2:aniwan:schedule-type', 'anime');
   const [animeSchedule, setAnimeSchedule] = useState<
     Record<string, ScheduleEntry[]>
   >({});
   const [comicSchedule, setComicSchedule] = useState<
     Record<string, ScheduleEntry[]>
   >({});
-  const [selectedDay, setSelectedDay] = useState<string>(getTodayIndo());
+  const [selectedDay, setSelectedDay] = usePersistentState<string>('ss:v2:aniwan:selected-day', getTodayIndo);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
 
   // Pencarian & Paginasi Pencarian
-  const [searchInput, setSearchInput] = useState('');
-  const [activeSearchQuery, setActiveSearchQuery] = useState('');
-  const [searchFilter, setSearchFilter] = useState<'all' | 'anime' | 'komik'>(
-    'all'
-  );
-  const [searchSort, setSearchSort] = useState('new');
-  const [searchFormat, setSearchFormat] = useState('');
-  const [searchStatus, setSearchStatus] = useState('');
+  const [searchInput, setSearchInput] = usePersistentState('ss:v2:aniwan:search-input', '');
+  const [activeSearchQuery, setActiveSearchQuery] = usePersistentState('ss:v2:aniwan:search-query', '');
+  const [searchFilter, setSearchFilter] = usePersistentState<'all' | 'anime' | 'komik'>('ss:v2:aniwan:search-filter', 'all');
+  const [searchSort, setSearchSort] = usePersistentState('ss:v2:aniwan:search-sort', 'new');
+  const [searchFormat, setSearchFormat] = usePersistentState('ss:v2:aniwan:search-format', '');
+  const [searchStatus, setSearchStatus] = usePersistentState('ss:v2:aniwan:search-status', '');
   const [searchPage, setSearchPage] = useState(1);
   const [hasMoreSearch, setHasMoreSearch] = useState(false);
   const [loadingMoreSearch, setLoadingMoreSearch] = useState(false);

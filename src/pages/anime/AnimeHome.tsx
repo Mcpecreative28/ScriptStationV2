@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
+import { usePersistentState } from '../../lib/use-persistent-state';
 
 export type AnimeCard = {
   id: number | null;
@@ -206,7 +207,7 @@ export default function AnimeHome() {
   const [latest, setLatest] = useState<AnimeCard[]>([]);
   const [genres, setGenres] = useState<Array<{ name: string; count: number }>>([]);
   const [scheduleData, setScheduleData] = useState<Record<string, AnimeCard[]>>({});
-  const [selectedDay, setSelectedDay] = useState<string>(() => {
+  const [selectedDay, setSelectedDay] = usePersistentState<string>('ss:v2:anime:selected-day', () => {
     const map = [
       'Sunday',
       'Monday',
@@ -221,7 +222,7 @@ export default function AnimeHome() {
 
   const [history, setHistory] = useState<WatchHistoryItem[]>([]);
   const [heroIndex, setHeroIndex] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = usePersistentState('ss:v2:anime:search-query', '');
   const [loading, setLoading] = useState(true);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
 

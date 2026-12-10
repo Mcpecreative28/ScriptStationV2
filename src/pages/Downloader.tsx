@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import Shell from '../components/Shell';
+import { usePersistentState } from '../lib/use-persistent-state';
 
 type ServiceId =
   | 'aio'
@@ -380,9 +381,9 @@ function LoadingPanel({ service }: { service: ServiceId }) {
 }
 
 export default function Downloader() {
-  const [serviceId, setServiceId] = useState<ServiceId>('aio');
-  const [input, setInput] = useState('');
-  const [resolution, setResolution] = useState('720');
+  const [serviceId, setServiceId] = usePersistentState<ServiceId>('ss:v2:downloader:service', 'aio');
+  const [input, setInput] = usePersistentState('ss:v2:downloader:input', '');
+  const [resolution, setResolution] = usePersistentState('ss:v2:downloader:resolution', '720');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{
@@ -530,6 +531,11 @@ export default function Downloader() {
               <p className="mt-4 max-w-2xl text-sm leading-7 text-zinc-400 sm:text-base">
                 Satu tempat untuk menemukan, melihat, mendengarkan, dan mengunduh media dari platform pilihanmu.
               </p>
+              <div className="mt-5 grid gap-2 sm:grid-cols-3">
+                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs font-semibold text-zinc-200">Deteksi platform</p><p className="mt-1 text-[11px] text-zinc-500">Tempel tautan, pilih provider bila diperlukan.</p></div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs font-semibold text-zinc-200">Metadata media</p><p className="mt-1 text-[11px] text-zinc-500">Judul, kreator, durasi, dan pratinjau jika tersedia.</p></div>
+                <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3"><p className="text-xs font-semibold text-zinc-200">Kualitas tersedia</p><p className="mt-1 text-[11px] text-zinc-500">Opsi mengikuti kemampuan provider.</p></div>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:min-w-64">

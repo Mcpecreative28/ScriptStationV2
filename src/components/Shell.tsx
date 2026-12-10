@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { Home, Code2, Terminal, BookOpen, Search, MessageCircle, Store, ScanSearch, Download, Tv, PanelsTopLeft } from 'lucide-react';
 import Navbar from './Navbar';
 
 const footerGroups = [
@@ -32,7 +33,17 @@ const footerGroups = [
   },
 ];
 
+const workspaceLinks = [
+  { label: 'Home', href: '/', icon: Home }, { label: 'Scripts', href: '/scripts', icon: Code2 },
+  { label: 'Snippets', href: '/snippets', icon: Terminal }, { label: 'Baileys', href: '/baileys', icon: BookOpen },
+  { label: 'Search', href: '/search', icon: Search }, { label: 'Rooms', href: '/rooms', icon: MessageCircle },
+  { label: 'Marketplace', href: '/marketplace', icon: Store }, { label: 'AMFinder', href: '/amfinder', icon: ScanSearch },
+  { label: 'Downloader', href: '/downloader', icon: Download }, { label: 'SSStream', href: '/anime', icon: Tv },
+  { label: 'AniWan', href: '/aniwan', icon: PanelsTopLeft },
+];
+
 export default function Shell({ children }: { children: ReactNode }) {
+  const location = useLocation();
   return (
     <div className="ss-shell noise relative flex min-h-screen flex-col overflow-clip bg-[#080a0f] text-zinc-100">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
@@ -41,6 +52,13 @@ export default function Shell({ children }: { children: ReactNode }) {
       </div>
 
       <Navbar />
+
+      <aside className="ss-workspace-rail" aria-label="Navigasi workspace">
+        {workspaceLinks.map(({ label, href, icon: Icon }) => {
+          const active = href === '/' ? location.pathname === '/' : location.pathname === href || location.pathname.startsWith(`${href}/`);
+          return <Link key={href} to={href} title={label} aria-label={label} aria-current={active ? 'page' : undefined}><Icon size={18} strokeWidth={active ? 2.2 : 1.8} /><span>{label}</span></Link>;
+        })}
+      </aside>
 
       <div className="relative flex-1">{children}</div>
 

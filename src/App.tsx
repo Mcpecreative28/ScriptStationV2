@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense, useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
+import { PageSkeleton } from './components/Skeleton';
 import './index.css';
 
 const Home = lazy(() => import('./pages/Home'));
@@ -21,31 +22,43 @@ const AnimeDetail = lazy(() => import('./pages/anime/AnimeDetail'));
 const AnimeWatch = lazy(() => import('./pages/anime/AnimeWatch'));
 const AniWan = lazy(() => import('./pages/AniWan'));
 
-function RouteFallback() {
-  return (
-    <main
-      className="grid min-h-[65vh] place-items-center px-4 pb-12 pt-28"
-      aria-live="polite"
-      aria-busy="true"
-    >
-      <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-5 py-4 text-sm text-zinc-400">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-indigo-300" />
-        Menyiapkan halaman...
-      </div>
-    </main>
-  );
+function RouteFallback() { return <PageSkeleton />; }
+
+function RouteMemory() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+
+  useLayoutEffect(() => {
+    const key = `ss:v2:scroll:${location.key}`;
+    if (navigationType === 'POP') {
+      const saved = sessionStorage.getItem(key);
+      window.scrollTo(0, saved ? Number(saved) || 0 : 0);
+    } else {
+      window.scrollTo(0, 0);
+    }
+    const save = () => { try { sessionStorage.setItem(key, String(window.scrollY)); } catch {} };
+    window.addEventListener('scroll', save, { passive: true });
+    window.addEventListener('pagehide', save);
+    return () => {
+      save();
+      window.removeEventListener('scroll', save);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [location.key, navigationType]);
+  return null;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
+      <RouteMemory />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<Home />} />
 
-          <Route path="/scripts" element={<Listing kind="Script" />} />
-          <Route path="/snippets" element={<Listing kind="Snippet" />} />
-          <Route path="/baileys" element={<Listing kind="Baileys" />} />
+          <Route path="/scripts" element={<Listing key="scripts" kind="Script" />} />
+          <Route path="/snippets" element={<Listing key="snippets" kind="Snippet" />} />
+          <Route path="/baileys" element={<Listing key="baileys" kind="Baileys" />} />
 
           <Route path="/snippets/:id" element={<ResourceDetail />} />
           <Route path="/baileys/:id" element={<ResourceDetail />} />

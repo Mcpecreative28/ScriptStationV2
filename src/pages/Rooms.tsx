@@ -28,6 +28,7 @@ import {
 } from 'firebase/auth';
 
 import Shell from '../components/Shell';
+import { usePersistentState } from '../lib/use-persistent-state';
 
 import { auth } from '../lib/firebase';
 
@@ -76,7 +77,7 @@ export default function Rooms() {
 
   const [messages, setMessages] = useState<RoomMessage[]>([]);
 
-  const [text, setText] = useState('');
+  const [text, setText] = usePersistentState('ss:v2:rooms:message-draft', '');
 
   const [loading, setLoading] = useState(true);
 

@@ -19,6 +19,8 @@ import type { Resource } from '../data/mock';
 import { db } from '../lib/firebase';
 import ResourceCard from '../components/ResourceCard';
 import Shell from '../components/Shell';
+import { ResourceGridSkeleton } from '../components/Skeleton';
+import { usePersistentState } from '../lib/use-persistent-state';
 
 type FirestoreResource = {
   title?: string;
@@ -222,15 +224,14 @@ export default function Listing({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [search, setSearch] = useState('');
-  const [sortMode, setSortMode] = useState<SortMode>('Latest');
-
-  const [languageFilter, setLanguageFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [platformFilter, setPlatformFilter] = useState('All');
-  const [authorFilter, setAuthorFilter] = useState('All');
-
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const stateKey = `ss:v2:listing:${(kind || 'all').toLowerCase()}`;
+  const [search, setSearch] = usePersistentState(`${stateKey}:search`, '');
+  const [sortMode, setSortMode] = usePersistentState<SortMode>(`${stateKey}:sort`, 'Latest');
+  const [languageFilter, setLanguageFilter] = usePersistentState(`${stateKey}:language`, 'All');
+  const [typeFilter, setTypeFilter] = usePersistentState(`${stateKey}:type`, 'All');
+  const [platformFilter, setPlatformFilter] = usePersistentState(`${stateKey}:platform`, 'All');
+  const [authorFilter, setAuthorFilter] = usePersistentState(`${stateKey}:author`, 'All');
+  const [filtersOpen, setFiltersOpen] = usePersistentState(`${stateKey}:filters-open`, false);
 
   useEffect(() => {
     let active = true;
@@ -750,28 +751,7 @@ export default function Listing({
           )}
         </div>
 
-        {loading && (
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((item) => (
-              <div
-                key={item}
-                className="glass overflow-hidden rounded-3xl"
-                style={{
-                  animationDelay: `${item * 70}ms`,
-                }}
-              >
-                <div className="aspect-[16/9] animate-pulse bg-white/[.045]" />
-                <div className="space-y-3 p-5">
-                  <div className="h-3 w-1/4 animate-pulse rounded-full bg-white/[.07]" />
-                  <div className="h-5 w-3/4 animate-pulse rounded-lg bg-white/[.07]" />
-                  <div className="h-3 w-full animate-pulse rounded-full bg-white/[.05]" />
-                  <div className="h-3 w-2/3 animate-pulse rounded-full bg-white/[.05]" />
-                  <div className="mt-5 h-10 animate-pulse rounded-xl bg-white/[.05]" />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {loading && <ResourceGridSkeleton count={6} />}
 
         {!loading && error && (
           <div className="glass mt-5 rounded-3xl border border-red-400/[.18] p-6 sm:p-8">
