@@ -68,12 +68,149 @@ function collectInnertubeVideos(payload, query) {
 async function searchYouTubeVideos(query) {
   const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36", Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/" },
+    headers: {
+      ...BROWSER_HEADERS,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/plain, */*",
+      Origin: "https://www.youtube.com",
+      Referer: "https://www.youtube.com/",
+      "X-Youtube-Client-Name": "1",
+      "X-Youtube-Client-Version": "2.20241202.00.00",
+    },
     body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } }, query }),
     signal: AbortSignal.timeout(6500),
   });
   if (!response.ok) throw new Error("YouTube search HTTP " + response.status);
   return collectInnertubeVideos(await response.json(), query);
+}
+
+
+const BROWSER_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+  "Cache-Control": "no-cache",
+  Pragma: "no-cache",
+};
+
+function collectTikTokVideosFromObject(payload, query) {
+  const found = [], seen = new Set();
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { for (const item of value) visit(item); return; }
+    const candidate = value.itemStruct || value.aweme_info || value.awemeInfo || value;
+    const id = String(candidate.id || candidate.awemeId || candidate.aweme_id || "");
+    const desc = candidate.desc || candidate.description || "";
+    const author = candidate.author || candidate.authorInfo || {};
+    const uniqueId = author.uniqueId || author.unique_id || author.unique_id_str || "";
+    if (/^\d{10,25}$/.test(id) && typeof desc === "string" && uniqueId && !seen.has(id)) {
+      seen.add(id);
+      const cover = candidate.video?.cover || candidate.video?.originCover || candidate.video?.dynamicCover || "";
+      found.push({
+        title: desc.slice(0, 240) || query,
+        description: desc.slice(0, 900),
+        url: "https://www.tiktok.com/@" + encodeURIComponent(uniqueId) + "/video/" + id,
+        platform: "TikTok",
+        platformId: "tiktok",
+        author: "@" + uniqueId,
+        cover,
+        discoverySource: "TikTok public search page",
+      });
+    }
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(payload);
+  return found;
+}
+
+function collectTikTokVideosFromHtml(html, query) {
+  const output = [], seen = new Set();
+  const scripts = String(html || "").match(/<script[^>]+id=["'](?:SIGI_STATE|__UNIVERSAL_DATA_FOR_REHYDRATION__)["'][^>]*>[\s\S]*?<\/script>/gi) || [];
+  for (const script of scripts) {
+    const start = script.indexOf(">");
+    const end = script.lastIndexOf("</script>");
+    if (start < 0 || end <= start) continue;
+    try { output.push(...collectTikTokVideosFromObject(JSON.parse(script.slice(start + 1, end)), query)); } catch {}
+  }
+  const anchorPattern = /href=["']\/@([a-zA-Z0-9._-]+)\/video\/(\d{10,25})[^"']*["']/gi;
+  for (const match of String(html || "").matchAll(anchorPattern)) {
+    const id = match[2];
+    if (seen.has(id) || output.some((item) => item.url.endsWith("/" + id))) continue;
+    seen.add(id);
+    output.push({
+      title: query,
+      description: "",
+      url: "https://www.tiktok.com/@" + encodeURIComponent(match[1]) + "/video/" + id,
+      platform: "TikTok",
+      platformId: "tiktok",
+      author: "@" + match[1],
+      discoverySource: "TikTok public search HTML",
+    });
+  }
+  return [...new Map(output.map((item) => [item.url, item])).values()];
+}
+
+async function searchTikTokVideos(query) {
+  const url = "https://www.tiktok.com/search/video?q=" + encodeURIComponent(query);
+  const response = await fetch(url, {
+    headers: {
+      ...BROWSER_HEADERS,
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+      Referer: "https://www.tiktok.com/",
+      "Upgrade-Insecure-Requests": "1",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Site": "same-origin",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(8500),
+  });
+  if (!response.ok) throw new Error("TikTok public search HTTP " + response.status);
+  const html = await response.text();
+  const videos = collectTikTokVideosFromHtml(html, query);
+  if (!videos.length) throw new Error("TikTok merespons, tetapi data video publik tidak ditemukan pada halaman pencarian.");
+  return videos.slice(0, 20);
+}
+
+async function searchBingCandidates(song, platform) {
+  const queries = buildPlatformQueries(song, platform);
+  const results = await Promise.allSettled(queries.map(async (query) => {
+    const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
+    const response = await fetch(url, {
+      headers: {
+        ...BROWSER_HEADERS,
+        "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.2; +https://github.com/Mcpecreative28/ScriptStationV2)",
+        Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
+        Referer: "https://www.bing.com/",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
+    return parseBingRss(await response.text(), platform);
+  }));
+  const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
+  if (!found.length && results.every((entry) => entry.status === "rejected")) {
+    throw new Error(results.map((entry) => entry.reason?.message || "Bing search failed").join("; "));
+  }
+  return found;
+}
+
+async function discoverPlatformCandidates(song, platform) {
+  if (platform !== "youtube" && platform !== "tiktok") return searchBingCandidates(song, platform);
+  const directSearch = platform === "youtube" ? searchYouTubeVideos : searchTikTokVideos;
+  const [direct, indexed] = await Promise.allSettled([
+    directSearch(song),
+    searchBingCandidates(song, platform),
+  ]);
+  const results = [
+    ...(direct.status === "fulfilled" ? direct.value : []),
+    ...(indexed.status === "fulfilled" ? indexed.value : []),
+  ];
+  if (!results.length) {
+    const errors = [direct, indexed].filter((item) => item.status === "rejected")
+      .map((item) => item.reason?.message || "Discovery gagal");
+    throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
+  }
+  return [...new Map(results.map((item) => [item.url, item])).values()];
 }
 
 function slugifySong(value) {
@@ -223,21 +360,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
     .filter((platform) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, platform)))];
   if (!selected.length) throw new Error("Pilih setidaknya satu platform.");
   const { tags } = buildSongHashtags(song);
-  const settled = await Promise.allSettled(selected.map(async (platform) => {
-    const queries = buildPlatformQueries(song, platform);
-    const results = await Promise.allSettled(queries.map(async (query) => {
-      const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
-      const response = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.1)", Accept: "application/rss+xml,application/xml,text/xml" },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return parseBingRss(await response.text(), platform);
-    }));
-    const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
-    if (!found.length && results.every((entry) => entry.status === "rejected")) throw new Error("Semua variasi pencarian gagal.");
-    return [...new Map(found.map((item) => [item.url, item])).values()];
-  }));
+  const settled = await Promise.allSettled(selected.map((platform) => discoverPlatformCandidates(song, platform)));
   const sources = [], warnings = [], failed = [];
   settled.forEach((entry, index) => {
     if (entry.status === "fulfilled") sources.push(...entry.value);
@@ -250,7 +373,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 6);
   const otherCandidates = eligibleSources.filter((source) => source.platformId !== "youtube");
   const scanCandidates = [...youtubeCandidates, ...otherCandidates].slice(0, 12);
-  const scans = await mapConcurrent(scanCandidates, 2, async (source) => {
+  const scans = await mapConcurrent(scanCandidates, 3, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
     return { source, result: response.result };
@@ -264,8 +387,12 @@ async function searchSongPresets(song, platforms, scanVideo) {
       continue;
     }
     const { source, result } = entry;
-    const presetEvidence = (result.presetLinks || []).length > 0 ||
-      containsPresetHashtag([source.title, source.description, result.video?.title, result.video?.description].filter(Boolean).join(" "));
+    const evidenceHashtags = [...new Set([
+      ...(Array.isArray(result.presetHashtags) ? result.presetHashtags : []),
+      ...((result.scan?.evidenceHashtags && Array.isArray(result.scan.evidenceHashtags)) ? result.scan.evidenceHashtags : []),
+    ])];
+    const evidenceText = [source.title, source.description, result.video?.title, result.video?.description].filter(Boolean).join(" ");
+    const presetEvidence = (result.presetLinks || []).length > 0 || evidenceHashtags.length > 0 || containsPresetHashtag(evidenceText);
     if (presetEvidence) videoReports.push({
       title: result.video?.title || source.title,
       url: result.videoUrl || source.url,
@@ -277,6 +404,8 @@ async function searchSongPresets(song, platforms, scanVideo) {
       comments: result.scan?.comments || 0,
       replies: result.scan?.replies || 0,
       presetCount: (result.presetLinks || []).length,
+      evidence: evidenceHashtags.length ? evidenceHashtags : (containsPresetHashtag(evidenceText) ? ["Hashtag pada metadata"] : []),
+      evidenceSources: result.evidenceSources || [],
       message: result.message || "",
     });
     for (const preset of result.presetLinks || []) {
@@ -310,4 +439,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, discoverPlatformCandidates, classifyLink, searchSongPresets };
