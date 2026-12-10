@@ -1,18 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, CheckCircle2, CircleAlert, Clipboard, Disc3, ExternalLink, FileCode2, Film, LoaderCircle, MessageCircle, Music2, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 
-type Platform = 'tiktok' | 'youtube' | 'instagram' | 'facebook' | 'x' | 'threads' | 'capcut' | 'reddit' | 'telegram' | 'pinterest' | 'bluesky' | 'mastodon' | 'linkedin' | 'snapchat' | 'kwai' | 'twitch' | 'vimeo';
+type Platform = 'tiktok' | 'youtube' | 'instagram' | 'facebook' | 'x' | 'threads' | 'bluesky' | 'mastodon' | 'snapchat' | 'kwai' | 'twitch' | 'vimeo';
 const PLATFORMS: { id: Platform; label: string; group: string }[] = [
   { id: 'tiktok', label: 'TikTok', group: 'Video' }, { id: 'youtube', label: 'YouTube', group: 'Video' },
   { id: 'instagram', label: 'Instagram', group: 'Video' }, { id: 'facebook', label: 'Facebook', group: 'Social' },
   { id: 'x', label: 'X', group: 'Social' }, { id: 'threads', label: 'Threads', group: 'Social' },
-  { id: 'capcut', label: 'CapCut', group: 'Video' }, { id: 'reddit', label: 'Reddit', group: 'Community' },
-  { id: 'telegram', label: 'Telegram', group: 'Community' }, { id: 'pinterest', label: 'Pinterest', group: 'Discovery' },
   { id: 'bluesky', label: 'Bluesky', group: 'Social' }, { id: 'mastodon', label: 'Mastodon', group: 'Social' },
-  { id: 'linkedin', label: 'LinkedIn', group: 'Social' }, { id: 'snapchat', label: 'Snapchat', group: 'Video' },
-  { id: 'kwai', label: 'Kwai', group: 'Video' }, { id: 'twitch', label: 'Twitch', group: 'Video' },
-  { id: 'vimeo', label: 'Vimeo', group: 'Video' },
+  { id: 'snapchat', label: 'Snapchat', group: 'Video' }, { id: 'kwai', label: 'Kwai', group: 'Video' },
+  { id: 'twitch', label: 'Twitch', group: 'Video' }, { id: 'vimeo', label: 'Vimeo', group: 'Video' },
 ];
+const PRIMARY_PLATFORMS = new Set<Platform>(['tiktok', 'youtube', 'instagram', 'facebook', 'x', 'threads']);
 const SUGGESTIONS = ['Those Eyes', 'Memory Reboot', 'Merry Christmas', 'Another Love'];
 type Discovery = {
   song: string; hashtags: string[]; queried: string[];
@@ -60,8 +58,8 @@ export default function AmSongDiscovery() {
   }
 
   const links = data ? [...data.channelLinks, ...data.otherLinks] : [];
-  return <section className="ss-am-discovery mt-6 overflow-hidden rounded-[22px] border border-white/10 bg-[#111713] shadow-[0_22px_70px_rgba(0,0,0,.22)]">
-    <header className="relative overflow-hidden border-b border-white/10 px-5 py-5 sm:px-7 sm:py-6">
+  return <section className="ss-am-discovery mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#111713]">
+    <header className="relative overflow-hidden border-b border-white/10 px-4 py-4 sm:px-5 sm:py-5">
       <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#c6df75]/[.07] blur-3xl" />
       <div className="relative flex items-start justify-between gap-4">
         <div><p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]"><span className="h-1.5 w-1.5 rounded-full bg-[#c6df75] shadow-[0_0_12px_#c6df75]"/> Discovery engine / 01</p>
@@ -70,17 +68,21 @@ export default function AmSongDiscovery() {
         </div><div className="hidden rounded-2xl border border-[#c6df75]/20 bg-[#c6df75]/[.06] p-3 sm:block"><Disc3 size={27} className="text-[#c6df75]"/></div>
       </div>
     </header>
-    <form onSubmit={submit} className="space-y-5 p-4 sm:p-6">
+    <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
       <div><label htmlFor="am-song-search" className="mb-2 block text-xs font-semibold text-zinc-300">Kata kunci pencarian</label>
-        <div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="am-song-search" value={song} onChange={(event) => setSong(event.target.value)} maxLength={100} placeholder="Contoh: those eyes, memory reboot..." className="min-h-[52px] w-full rounded-xl border border-white/10 bg-[#0b100d] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div>
-          <button type="submit" disabled={loading} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-6 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] active:scale-[.99] disabled:cursor-wait disabled:opacity-60">{loading ? <LoaderCircle size={17} className="animate-spin"/> : <Sparkles size={17}/>} {loading ? 'Menelusuri...' : 'Cari preset'} {!loading && <ArrowUpRight size={15}/>}</button>
+        <div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="am-song-search" value={song} onChange={(event) => setSong(event.target.value)} maxLength={100} placeholder="Contoh: those eyes, memory reboot..." className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0b100d] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div>
+          <button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-6 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] active:scale-[.99] disabled:cursor-wait disabled:opacity-60">{loading ? <LoaderCircle size={17} className="animate-spin"/> : <Sparkles size={17}/>} {loading ? 'Menelusuri...' : 'Cari preset'} {!loading && <ArrowUpRight size={15}/>}</button>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2"><span className="mr-1 text-[10px] text-zinc-500">Coba:</span>{SUGGESTIONS.map((value) => <button key={value} type="button" onClick={() => setSong(value)} className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] text-zinc-400 transition hover:border-[#c6df75]/40 hover:text-[#e1efb7]">{value}</button>)}</div>
       </div>
-      <div className="rounded-xl border border-white/[.07] bg-[#0c110e] p-3.5 sm:p-4">
+      <div className="rounded-xl border border-white/[.07] bg-[#0c110e] p-3">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-xs font-semibold text-zinc-300"><SlidersHorizontal size={14} className="text-[#c6df75]"/> Platform sumber</span><div className="flex items-center gap-3 text-[10px]"><span className="text-zinc-500">{platforms.length}/{PLATFORMS.length} aktif</span><button type="button" onClick={() => setPlatforms(platforms.length === PLATFORMS.length ? [] : PLATFORMS.map((item) => item.id))} className="font-semibold text-[#c6df75]">{platforms.length === PLATFORMS.length ? 'Hapus semua' : 'Pilih semua'}</button></div></div>
-        <div className="flex flex-wrap gap-2">{PLATFORMS.map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6df75] ${active ? 'border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]' : 'border-white/10 bg-white/[.02] text-zinc-500 hover:border-white/20 hover:text-zinc-300'}`}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
-        <p className="mt-3 text-[10px] leading-5 text-zinc-600">Pencarian langsung tersedia untuk TikTok, YouTube, dan Bluesky. Platform lain memakai indeks web publik. Kedalaman scan mengikuti data yang benar-benar dibuka platform; tidak ada bypass login, CAPTCHA, atau konten privat.</p>
+        <div className="flex flex-wrap gap-2">{PLATFORMS.filter((platform) => PRIMARY_PLATFORMS.has(platform.id)).map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={"inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium " + (active ? "border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]" : "border-white/10 bg-white/[.02] text-zinc-500")}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
+        <details className="mt-3 rounded-lg border border-white/[.06] px-3 py-2.5">
+          <summary className="cursor-pointer text-[11px] font-medium text-zinc-400">Platform lainnya (6)</summary>
+          <div className="mt-3 flex flex-wrap gap-2">{PLATFORMS.filter((platform) => !PRIMARY_PLATFORMS.has(platform.id)).map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={"inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium " + (active ? "border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]" : "border-white/10 bg-white/[.02] text-zinc-500")}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
+        </details>
+        <p className="mt-3 text-[10px] leading-5 text-zinc-600">TikTok, YouTube, dan Bluesky memakai pencarian langsung. Platform lain memanfaatkan indeks web publik. Kedalaman scan mengikuti data yang benar-benar dibuka platform; tidak ada bypass login, CAPTCHA, atau konten privat.</p>
       </div>
     </form>
     {loading && <div aria-live="polite" className="border-t border-white/10 bg-[#c6df75]/[.045] px-5 py-4 sm:px-7"><div className="flex items-center gap-3"><LoaderCircle size={17} className="animate-spin text-[#c6df75]"/><div><p className="text-xs font-semibold text-white">Discovery sedang berjalan</p><p className="mt-1 text-[10px] text-zinc-500">Mengumpulkan kandidat, membaca metadata, lalu memvalidasi bukti preset.</p></div></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[.07]"><div className="h-full w-1/3 animate-pulse rounded-full bg-[#c6df75]"/></div></div>}
