@@ -613,7 +613,7 @@ export default function AniWan() {
   const activeDayComicList = comicSchedule[selectedDay] || [];
 
   return (
-    <div className="relative min-h-[100dvh] overflow-x-hidden bg-[#060b11] pb-28 text-slate-100 selection:bg-teal-400/30 selection:text-teal-100">
+    <div className="ss-feature-page ss-aniwan-page relative min-h-[100dvh] overflow-x-hidden bg-[#060b11] pb-28 text-slate-100 selection:bg-teal-400/30 selection:text-teal-100">
       {/* Ambient Liquid Background Orbs */}
       <div
         aria-hidden="true"
