@@ -6,6 +6,31 @@ const PRESET_XML_REGEX = /drive\.google\.com|drive\.usercontent\.google\.com|med
 const SHORTLINK_REGEX = /^(?:https?:\/\/)?(?:www\.)?(?:s\.id|bit\.ly|tinyurl\.com|cutt\.ly|t\.co|rb\.gy|linktr\.ee|heylink\.me|beacons\.ai|taplink\.cc|snipfeed\.co)\//i;
 const PRESET_HINT_REGEX = /\b(preset|xml|5mb|alight|am|link|pw|pass|password|sandi|drive|mediafire|bio|cek|pin)\b/i;
 
+const RESOLVER_HOSTS = [
+  "alight.link", "alightcreative.com", "alightmotion.com",
+  "drive.google.com", "drive.usercontent.google.com", "mediafire.com",
+  "sfile.mobi", "mega.nz", "dropbox.com", "1drv.ms", "onedrive.live.com",
+  "pixeldrain.com", "gofile.io", "catbox.moe", "we.tl",
+  "s.id", "bit.ly", "tinyurl.com", "cutt.ly", "t.co", "rb.gy",
+  "linktr.ee", "heylink.me", "beacons.ai", "taplink.cc", "snipfeed.co",
+];
+
+function isAllowedResolverUrl(value) {
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (!parsed.port || parsed.port === "443") &&
+      RESOLVER_HOSTS.some((domain) => host === domain || host.endsWith(`.${domain}`))
+    );
+  } catch {
+    return false;
+  }
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -87,6 +112,8 @@ async function resolveUrlAndExtract(rawUrl, maxDepth = 2) {
   let currentUrl = rawUrl;
 
   for (let depth = 0; depth < maxDepth; depth++) {
+    if (!isAllowedResolverUrl(currentUrl)) break;
+
     try {
       const res = await fetch(currentUrl, {
         method: "GET",
@@ -95,11 +122,27 @@ async function resolveUrlAndExtract(rawUrl, maxDepth = 2) {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         },
-        redirect: "follow",
+        redirect: "manual",
         signal: AbortSignal.timeout(2500),
       });
 
-      currentUrl = res.url || currentUrl;
+      if ([301, 302, 303, 307, 308].includes(res.status)) {
+        const location = res.headers.get("location");
+        await res.body?.cancel();
+        if (!location) break;
+
+        const redirectedUrl = new URL(location, currentUrl).toString();
+        if (!isAllowedResolverUrl(redirectedUrl)) break;
+
+        currentUrl = redirectedUrl;
+        continue;
+      }
+
+      if (!res.ok) {
+        await res.body?.cancel();
+        break;
+      }
+
       const contentType = res.headers.get("content-type") || "";
 
       if (contentType.includes("text/html") || contentType.includes("json") || contentType.includes("text/plain")) {
@@ -115,7 +158,12 @@ async function resolveUrlAndExtract(rawUrl, maxDepth = 2) {
         for (const candidate of foundInPage) {
           if (PRESET_5MB_REGEX.test(candidate) || PRESET_XML_REGEX.test(candidate)) {
             nestedPresets.add(candidate);
-          } else if (!nextShortlink && SHORTLINK_REGEX.test(candidate) && candidate !== currentUrl) {
+          } else if (
+            !nextShortlink &&
+            SHORTLINK_REGEX.test(candidate) &&
+            candidate !== currentUrl &&
+            isAllowedResolverUrl(candidate)
+          ) {
             nextShortlink = candidate;
           }
         }
