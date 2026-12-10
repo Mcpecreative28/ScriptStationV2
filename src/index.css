@@ -252,3 +252,33 @@ select option { color: var(--ss-text); background: #111722; }
   }
 }
 
+/* Shared controls and content surfaces used by the remaining Shell pages. */
+.ss-shell main .glass {
+  border-color: var(--ss-border);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+  box-shadow: 0 18px 48px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.04);
+}
+.ss-shell main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ss-shell main textarea,
+.ss-shell main select {
+  max-width: 100%;
+  border-color: var(--ss-border);
+  color: var(--ss-text);
+}
+.ss-shell main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.ss-shell main textarea:focus,
+.ss-shell main select:focus {
+  border-color: rgba(165,180,252,.65);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(129,140,248,.12);
+}
+.ss-shell main :where(button, a) { -webkit-tap-highlight-color: transparent; }
+.ss-shell main button:disabled { opacity: .55; }
+.ss-shell main :where([role="dialog"], [role="menu"]) { color: var(--ss-text); }
+.ss-shell main :where(pre, code) { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .ss-shell main { scroll-margin-top: 6rem; }
+  .ss-shell main :where(input, textarea, select) { font-size: 16px; }
+}
+
