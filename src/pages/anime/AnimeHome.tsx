@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import { usePersistentState } from '../../lib/use-persistent-state';
+import { cachedRequest } from '../../lib/request-cache';
 
 export type AnimeCard = {
   id: number | null;
@@ -170,14 +171,16 @@ export function AnimeBottomBar({
 }
 
 async function safeFetchJson(url: string) {
-  try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    const text = await res.text();
-    if (!text || text.trim().startsWith('<')) return null;
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+  return cachedRequest(`ss:v2:anime:${url}`, async () => {
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+      const text = await res.text();
+      if (!text || text.trim().startsWith('<')) return null;
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }, 30_000);
 }
 
 const DAYS_LIST = [

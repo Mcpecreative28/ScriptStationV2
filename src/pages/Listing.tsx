@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDownAZ,
@@ -21,6 +21,7 @@ import ResourceCard from '../components/ResourceCard';
 import Shell from '../components/Shell';
 import { ResourceGridSkeleton } from '../components/Skeleton';
 import { usePersistentState } from '../lib/use-persistent-state';
+import { cachedRequest } from '../lib/request-cache';
 
 type FirestoreResource = {
   title?: string;
@@ -232,6 +233,7 @@ export default function Listing({
   const [platformFilter, setPlatformFilter] = usePersistentState(`${stateKey}:platform`, 'All');
   const [authorFilter, setAuthorFilter] = usePersistentState(`${stateKey}:author`, 'All');
   const [filtersOpen, setFiltersOpen] = usePersistentState(`${stateKey}:filters-open`, false);
+  const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
     let active = true;
@@ -254,7 +256,7 @@ export default function Listing({
           where('status', '==', 'approved')
         );
 
-        const snapshot = await getDocs(resourcesQuery);
+        const snapshot = await cachedRequest('ss:v2:approved-resource-query', () => getDocs(resourcesQuery), 20_000);
 
         const data: Resource[] = snapshot.docs.map((document) => {
           const item = document.data() as FirestoreResource;
@@ -392,7 +394,7 @@ export default function Listing({
   ]);
 
   const list = useMemo(() => {
-    const queryText = search.trim().toLowerCase();
+    const queryText = deferredSearch.trim().toLowerCase();
 
     const filtered = scopedResources.filter((resource) => {
       if (
@@ -471,7 +473,7 @@ export default function Listing({
     });
   }, [
     scopedResources,
-    search,
+    deferredSearch,
     sortMode,
     languageFilter,
     typeFilter,

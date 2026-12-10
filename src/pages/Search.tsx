@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Search as SearchIcon, SlidersHorizontal, X } from 'lucide-react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import type { Resource } from '../data/mock';
@@ -7,6 +7,7 @@ import ResourceCard from '../components/ResourceCard';
 import Shell from '../components/Shell';
 import { ResourceGridSkeleton } from '../components/Skeleton';
 import { usePersistentState } from '../lib/use-persistent-state';
+import { cachedRequest } from '../lib/request-cache';
 
 type FirestoreResource = {
   title?: string; description?: string; category?: string; resourceType?: string;
@@ -48,20 +49,22 @@ export default function Search() {
   const [kindFilter, setKindFilter] = usePersistentState<KindFilter>('ss:v2:global-search:kind', 'All');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
     let active = true;
     async function loadResources() {
-      if (!db) {
+      const database = db;
+      if (!database) {
         if (active) { setError('Firebase belum terkonfigurasi.'); setLoading(false); }
         return;
       }
       try {
         setLoading(true); setError('');
-        const snapshot = await getDocs(query(
-          collection(db, 'scripts'),
+        const snapshot = await cachedRequest('ss:v2:approved-resource-query', () => getDocs(query(
+          collection(database, 'scripts'),
           where('status', '==', 'approved')
-        ));
+        )), 20_000);
         const data: Resource[] = snapshot.docs.map((document) => {
           const item = document.data() as FirestoreResource;
           return {
@@ -94,7 +97,7 @@ export default function Search() {
   }, []);
 
   const results = useMemo(() => {
-    const queryText = search.trim().toLowerCase();
+    const queryText = deferredSearch.trim().toLowerCase();
     if (!queryText) return [];
     return resources.filter((resource) => {
       if (kindFilter !== 'All' && resource.kind !== kindFilter) return false;
@@ -106,7 +109,7 @@ export default function Search() {
       ].filter(Boolean).join(' ').toLowerCase();
       return haystack.includes(queryText);
     }).sort((a, b) => timestampToMillis(b.createdAt) - timestampToMillis(a.createdAt));
-  }, [resources, search, kindFilter]);
+  }, [resources, deferredSearch, kindFilter]);
 
   return (
     <Shell>
