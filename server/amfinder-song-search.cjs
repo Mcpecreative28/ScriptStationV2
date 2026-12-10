@@ -279,4 +279,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, classifyLink, searchSongPresets };
