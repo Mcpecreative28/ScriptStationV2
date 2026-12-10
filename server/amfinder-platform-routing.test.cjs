@@ -22,7 +22,6 @@ test("detects supported public social platform URLs", () => {
     ["https://www.kwai.com/@editor/video/123", "kwai"],
     ["https://www.twitch.tv/editor", "twitch"],
     ["https://vimeo.com/123456", "vimeo"],
-    ["https://vimeo.com/123456", "vimeo"],
   ];
   for (const [url, expected] of cases) assert.equal(detectPlatform(url), expected, url);
 });
