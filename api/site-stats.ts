@@ -1,5 +1,5 @@
 
-import { getAdminServices } from "./resource-tracking.js";
+import { getAdminServices } from "../server/resource-tracking.js";
 
 export default async function handler(req: any, res: any) {
   res.setHeader("Cache-Control", "no-store");
