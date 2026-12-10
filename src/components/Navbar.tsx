@@ -19,8 +19,7 @@ import {
   MessageCircle,
   Tv,
 } from 'lucide-react';
-import { getIdTokenResult, onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import type { User } from 'firebase/auth';
 
 type NavItem = {
   label: string;
@@ -56,19 +55,41 @@ export default function Navbar() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      setIsAdmin(false);
-      if (!currentUser) return;
+    let active = true;
+    let unsubscribe = () => {};
+
+    void (async () => {
       try {
-        const token = await getIdTokenResult(currentUser, true);
-        setIsAdmin(token.claims.admin === true);
+        const [{ auth }, { getIdTokenResult, onAuthStateChanged }] =
+          await Promise.all([
+            import('../lib/firebase-auth'),
+            import('firebase/auth'),
+          ]);
+
+        if (!active || !auth) return;
+
+        unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+          if (!active) return;
+          setUser(currentUser);
+          setIsAdmin(false);
+          if (!currentUser) return;
+
+          try {
+            const token = await getIdTokenResult(currentUser, true);
+            if (active) setIsAdmin(token.claims.admin === true);
+          } catch (error) {
+            console.error('NAVBAR_CLAIM_ERROR:', error);
+          }
+        });
       } catch (error) {
-        console.error('NAVBAR_CLAIM_ERROR:', error);
+        console.error('NAVBAR_AUTH_INIT_ERROR:', error);
       }
-    });
-    return unsubscribe;
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -85,9 +106,16 @@ export default function Navbar() {
   }, [menuOpen]);
 
   async function handleLogout() {
-    if (!auth) return;
     try {
       setLoggingOut(true);
+      const [{ auth }, { signOut }] = await Promise.all([
+        import('../lib/firebase-auth'),
+        import('firebase/auth'),
+      ]);
+      if (!auth) {
+        setLoggingOut(false);
+        return;
+      }
       await signOut(auth);
       setMenuOpen(false);
       navigate('/', { replace: true });
