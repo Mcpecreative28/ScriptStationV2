@@ -197,13 +197,8 @@ function detectPlatform(url) {
   if (/facebook\.com|fb\.watch|fb\.com/i.test(u)) return "facebook";
   if (/twitter\.com|x\.com/i.test(u)) return "x";
   if (/threads\.(net|com)/i.test(u)) return "threads";
-  if (/capcut\.com/i.test(u)) return "capcut";
-  if (/reddit\.com|redd\.it/i.test(u)) return "reddit";
-  if (/t\.me|telegram\.me/i.test(u)) return "telegram";
-  if (/pinterest\.com|pin\.it/i.test(u)) return "pinterest";
   if (/bsky\.app/i.test(u)) return "bluesky";
   try { if (MASTODON_HOSTS.has(new URL(u).hostname.replace("www.", ""))) return "mastodon"; } catch {}
-  if (/linkedin\.com/i.test(u)) return "linkedin";
   if (/snapchat\.com/i.test(u)) return "snapchat";
   if (/kwai\.com|kwai-video\.com/i.test(u)) return "kwai";
   if (/twitch\.tv/i.test(u)) return "twitch";
@@ -1769,43 +1764,6 @@ async function scrapeBluesky(url) {
   };
 }
 
-async function scrapeTelegram(url) {
-  const match = String(url).match(/(?:t\.me|telegram\.me)\/(?:s\/)?([a-zA-Z0-9_]+)/i);
-  if (!match) throw new Error("Tautan channel Telegram publik tidak dikenali.");
-  const channel = match[1];
-  const page = await fetchPublicPage("https://t.me/s/" + encodeURIComponent(channel));
-  const scanItems = [];
-  if (page.title) scanItems.push({ text: page.title, pinned: true, byAuthor: true, sourceType: "channel-title" });
-  if (page.description) scanItems.push({ text: page.description, pinned: true, byAuthor: true, sourceType: "channel-description" });
-  const messageBlocks = [...page.html.matchAll(/<div[^>]*class=[\\\"'][^\\\"']*tgme_widget_message_text[^\\\"']*[\\\"'][^>]*>([\s\S]*?)<\/div>/gi)];
-  for (const block of messageBlocks.slice(-40)) {
-    const text = decodePublicHtml(block[1]);
-    if (text) scanItems.push({ text, pinned: false, byAuthor: false, sourceType: "channel-post" });
-  }
-  if (!messageBlocks.length && page.text) scanItems.push({ text: page.text, pinned: false, byAuthor: false, sourceType: "channel-preview" });
-  const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems, Date.now() + 7000);
-  const presetHashtags = findPresetHashtags(scanItems);
-  const found = presetLinks.length > 0;
-  return {
-    status: true,
-    code: 200,
-    creator: "Kyno",
-    result: {
-      found, totalPresets: presetLinks.length, platform: "telegram", author: channel, videoUrl: url,
-      video: { url, title: page.title || "Telegram channel " + channel, cover: page.cover || undefined },
-      scan: { comments: 0, replies: 0, incomplete: true, stages: [
-        { stage: "metadata", status: "done", detail: "Preview channel Telegram publik berhasil dibaca." },
-        { stage: "comments", status: "partial", detail: scanItems.filter((item) => item.sourceType === "channel-post").length + " post channel publik diperiksa; reply thread tidak dihitung." },
-        { stage: "extraction", status: "done", detail: presetLinks.length + " preset dan " + otherLinks.length + " tautan pendukung diekstrak." },
-      ]},
-      presetLinks, presetHashtags,
-      evidenceSources: [...new Set(scanItems.filter((item) => findPresetHashtags([item]).length).map((item) => item.sourceType))],
-      message: found ? "Preset ditemukan pada preview post channel Telegram publik." : "Preview channel publik diperiksa; tidak ada tautan preset yang terdeteksi.",
-      otherLinks: otherLinks.length ? otherLinks : undefined,
-    },
-  };
-}
-
 async function scrapeDirect(url) {
   const scanItems = [{ text: url, pinned: true, byAuthor: true, sourceType: "direct" }];
   const { presetLinks, otherLinks } = await extractPresetsFromScanItems(scanItems);
@@ -1844,7 +1802,6 @@ async function findAmPresets(inputUrl) {
     case "mastodon": return await scrapeMastodon(inputUrl);
     case "vimeo": return await scrapeVimeo(inputUrl);
     case "bluesky": return await scrapeBluesky(inputUrl);
-    case "telegram": return await scrapeTelegram(inputUrl);
     case "direct": return await scrapeDirect(inputUrl);
     default: return await scrapePublicMetadata(inputUrl, platform);
   }
