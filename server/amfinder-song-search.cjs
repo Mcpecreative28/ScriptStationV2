@@ -50,18 +50,84 @@ function slugifySong(value) {
     .toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
 }
 const PRESET_HASHTAGS = [
-  "#alightmotionpreset", "#presetalightmotion", "#presetam", "#ampreset",
-  "#alightmotionxml", "#xmlalightmotion", "#presetxml", "#presetalightmotionxml",
-  "#alightmotionpresets", "#alightmotionpresetxml", "#amxml", "#amvelocity",
-  "#velocitypreset", "#presetvelocity", "#alightmotionindonesia",
+  "#alightmotion",
+  "#alightmotionedit",
+  "#alightmotionedits",
+  "#alightmotionpreset",
+  "#alightmotionpresets",
+  "#alightmotiontutorial",
+  "#alightmotionpro",
+  "#alightmotionindonesia",
+  "#alightmotionindo",
+  "#am",
+  "#amedit",
+  "#amedits",
+  "#ampreset",
+  "#ampresets",
+  "#amindonesia",
+  "#amindo",
+  "#presetam",
+  "#presetalightmotion",
+  "#preset",
+  "#presets",
+  "#preset5mb",
+  "#presetdibawah5mb",
+  "#presetam5mb",
+  "#am5mb",
+  "#5mb",
+  "#presetxml",
+  "#xml",
+  "#xmlalightmotion",
+  "#amxml",
+  "#presetqr",
+  "#qralightmotion",
+  "#qr",
+  "#presetlink",
+  "#presetfree",
+  "#presetgratis",
+  "#shake",
+  "#presetshake",
+  "#shakes",
+  "#transition",
+  "#transitions",
+  "#amtransition",
+  "#velocity",
+  "#velocityedit",
+  "#amvelocity",
+  "#cc",
+  "#coloring",
+  "#amcc",
+  "#presetcc",
+  "#graph",
+  "#amgraph",
+  "#keyframe",
+  "#3d",
+  "#3dedit",
+  "#am3d",
+  "#typography",
+  "#amtext",
+  "#presettext",
+  "#presettipografi",
+  "#presetlirik",
+  "#jedagjedug",
+  "#presetjj",
+  "#jjam",
+  "#presetjedagjedug",
+  "#mograph",
+  "#motiongraphics",
+  "#editor",
+  "#editorberkelas",
+  "#editorindonesia"
 ];
 function buildSongHashtags(song) {
   const compact = String(song || "").trim().replace(/\s+/g, " ");
   return { compact, tags: [...PRESET_HASHTAGS] };
 }
 function containsPresetHashtag(value) {
-  const text = String(value || "").toLowerCase();
-  return PRESET_HASHTAGS.some((tag) => text.includes(tag));
+  const text = String(value || "");
+  return PRESET_HASHTAGS.some((tag) =>
+    new RegExp("(^|[^a-z0-9_])" + tag + "(?![a-z0-9_])", "i").test(text)
+  );
 }
 function normalizeSearchTerms(song) {
   const clean = String(song || "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);

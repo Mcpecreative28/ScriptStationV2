@@ -6,7 +6,9 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
   assert.equal(result.compact, "Those Eyes");
   assert.deepEqual(result.tags, PRESET_HASHTAGS);
+  assert.equal(result.tags.length, 68);
   assert.ok(result.tags.includes("#alightmotionpreset"));
+  assert.ok(result.tags.includes("#editorindonesia"));
   assert.ok(!result.tags.includes("#thoseeyes"));
 });
 
@@ -47,6 +49,9 @@ test("only accepts results containing one of the preset-specific hashtags", () =
   assert.equal(containsPresetHashtag("lagu those eyes #presetam"), true);
   assert.equal(containsPresetHashtag("video edit biasa #fyp #viral"), false);
   assert.equal(containsPresetHashtag("alight motion preset tanpa hashtag"), false);
+  assert.equal(containsPresetHashtag("video #amedit bagus"), true);
+  assert.equal(containsPresetHashtag("video #amazing bukan hashtag #am"), true);
+  assert.equal(containsPresetHashtag("video #amazing bukan preset"), false);
 });
 
 test("RSS parser filters out videos without a preset hashtag", () => {
