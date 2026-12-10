@@ -6,10 +6,42 @@ const PLATFORM_HOSTS = {
   x: ["x.com", "twitter.com"],
   threads: ["threads.net", "threads.com"],
   capcut: ["capcut.com"],
+  reddit: ["reddit.com", "redd.it"],
+  telegram: ["t.me", "telegram.me"],
+  pinterest: ["pinterest.com", "pin.it"],
+  bluesky: ["bsky.app"],
+  mastodon: ["mastodon.social"],
+  linkedin: ["linkedin.com"],
+  snapchat: ["snapchat.com"],
+  kwai: ["kwai.com", "kwai-video.com"],
+  twitch: ["twitch.tv"],
+  vimeo: ["vimeo.com"],
 };
 const PLATFORM_LABELS = {
   tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram",
   facebook: "Facebook", x: "X", threads: "Threads", capcut: "CapCut",
+  reddit: "Reddit", telegram: "Telegram", pinterest: "Pinterest",
+  bluesky: "Bluesky", mastodon: "Mastodon", linkedin: "LinkedIn",
+  snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
+};
+const PLATFORM_CAPABILITIES = {
+  tiktok: { search: "direct + web index", scan: "metadata + komentar publik (best effort)", level: "deep" },
+  youtube: { search: "direct + web index", scan: "metadata + komentar publik", level: "deep" },
+  instagram: { search: "web index", scan: "caption + embed; komentar parsial", level: "partial" },
+  facebook: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  x: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  threads: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  capcut: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  reddit: { search: "web index", scan: "post + komentar publik bila tersedia", level: "partial" },
+  telegram: { search: "web index", scan: "preview channel publik", level: "partial" },
+  pinterest: { search: "web index", scan: "metadata pin publik", level: "metadata" },
+  bluesky: { search: "AT Protocol + web index", scan: "post + thread publik", level: "deep" },
+  mastodon: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  linkedin: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  snapchat: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  kwai: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  twitch: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
+  vimeo: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
 };
 
 function decodeEntities(value) {
@@ -203,6 +235,31 @@ async function searchTikTokVideos(query) {
   return videos.slice(0, 20);
 }
 
+async function searchBlueskyPosts(query) {
+  const endpoint = "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=" + encodeURIComponent(query) + "&limit=25";
+  const response = await fetch(endpoint, {
+    headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://bsky.app/" },
+    signal: AbortSignal.timeout(6500),
+  });
+  if (!response.ok) throw new Error("Bluesky public search HTTP " + response.status);
+  const payload = await response.json();
+  return (payload.posts || []).map((post) => {
+    const uri = String(post.uri || "");
+    const rkey = uri.split("/").at(-1) || "";
+    const handle = post.author?.handle || "";
+    const text = post.record?.text || "";
+    return {
+      title: text.slice(0, 240) || query,
+      description: text.slice(0, 900),
+      url: handle && rkey ? "https://bsky.app/profile/" + encodeURIComponent(handle) + "/post/" + rkey : "",
+      platform: "Bluesky",
+      platformId: "bluesky",
+      author: handle ? "@" + handle : "",
+      discoverySource: "Bluesky AT Protocol public search",
+    };
+  }).filter((item) => item.url);
+}
+
 async function searchBingCandidates(song, platform) {
   const queries = [...new Set([...buildPlatformQueries(song, platform), ...buildDiscoveryQueries(song, platform)])];
   const results = await Promise.allSettled(queries.map(async (query) => {
@@ -227,9 +284,13 @@ async function searchBingCandidates(song, platform) {
 }
 
 async function discoverPlatformCandidates(song, platform) {
-  if (platform !== "youtube" && platform !== "tiktok") return searchBingCandidates(song, platform);
+  const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
   const queries = buildDiscoveryQueries(song, platform).slice(0, platform === "tiktok" ? 3 : 4);
-  const directSearches = queries.map((query) => (platform === "youtube" ? searchYouTubeVideos(query) : searchTikTokVideos(query)));
+  const directSearch = platform === "youtube" ? searchYouTubeVideos
+    : platform === "tiktok" ? searchTikTokVideos
+    : platform === "bluesky" ? searchBlueskyPosts
+    : null;
+  const directSearches = directEnabled && directSearch ? queries.map((query) => directSearch(query)) : [];
   const [direct, indexed] = await Promise.all([
     Promise.allSettled(directSearches),
     searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
@@ -238,12 +299,12 @@ async function discoverPlatformCandidates(song, platform) {
     ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
     ...(indexed.status === "fulfilled" ? indexed.value : []),
   ];
-  if (!results.length) {
+  if (!results.length && direct.every((item) => item.status === "rejected") && indexed.status === "rejected") {
     const errors = [...direct, indexed].filter((item) => item.status === "rejected")
       .map((item) => item.reason?.message || "Discovery gagal");
     throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
   }
-  const unique = [...new Map(results.map((item) => [item.url, item])).values()];
+  const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
   return rankCandidates(unique, song, platform);
 }
 
@@ -405,12 +466,15 @@ async function searchSongPresets(song, platforms, scanVideo) {
     .slice(0, 40);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
-  const eligibleSources = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId));
-  const youtubeCandidates = eligibleSources.filter((source) => source.platformId === "youtube").slice(0, 4);
-  const tiktokCandidates = eligibleSources.filter((source) => source.platformId === "tiktok").slice(0, 8);
-  const otherCandidates = eligibleSources.filter((source) => !["youtube", "tiktok"].includes(source.platformId));
-  const scanCandidates = [...tiktokCandidates, ...youtubeCandidates, ...otherCandidates].slice(0, 12);
-  const scans = await mapConcurrent(scanCandidates, 3, async (source) => {
+  const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
+  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "telegram", "facebook", "x", "threads", "reddit", "pinterest", "mastodon", "capcut", "linkedin", "kwai", "snapchat", "twitch", "vimeo"];
+  const scanCandidates = [];
+  for (const platform of scanPriority) {
+    const perPlatformLimit = platform === "tiktok" ? 4 : platform === "youtube" ? 3 : platform === "instagram" ? 2 : 1;
+    scanCandidates.push(...eligibleSources.filter((source) => source.platformId === platform).slice(0, perPlatformLimit));
+  }
+  const selectedScanCandidates = scanCandidates.slice(0, 16);
+  const scans = await mapConcurrent(selectedScanCandidates, 3, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
     return { source, result: response.result };
@@ -465,15 +529,16 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const channelLinks = [...linkMap.values()].filter((link) => link.label === "WhatsApp");
   return {
     song: String(song).trim(), hashtags: tags, queried: selected.map((platform) => PLATFORM_LABELS[platform]),
-    sources: uniqueSources, videos: videoReports, scan: { candidates: scanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
+    platformCapabilities: selected.map((platform) => ({ id: platform, label: PLATFORM_LABELS[platform], ...PLATFORM_CAPABILITIES[platform], searchStatus: failed.includes(platform) ? "unavailable" : sources.some((source) => source.platformId === platform) ? "results" : "no-results" })),
+    sources: uniqueSources, videos: videoReports, scan: { candidates: selectedScanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
     channelLinks, otherLinks: [...linkMap.values()].filter((link) => link.label !== "WhatsApp"),
     warnings: [...warnings, "Hasil berasal dari indeks web publik dan video publik yang berhasil dipindai. Bio/komentar yang tidak diindeks atau dibatasi platform tidak dijamin muncul."],
     counts: {
-      sources: uniqueSources.length, candidates: scanCandidates.length, scanned: scans.length - scanFailures.length, scanFailed: scanFailures.length, videos: videoReports.length, presets: presetMap.size,
+      sources: uniqueSources.length, candidates: selectedScanCandidates.length, scanned: scans.length - scanFailures.length, scanFailed: scanFailures.length, videos: videoReports.length, presets: presetMap.size,
       comments: videoReports.reduce((sum, video) => sum + video.comments, 0),
       replies: videoReports.reduce((sum, video) => sum + video.replies, 0),
       channels: channelLinks.length,
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, discoverPlatformCandidates, classifyLink, searchSongPresets };
