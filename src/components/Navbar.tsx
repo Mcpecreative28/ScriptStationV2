@@ -112,7 +112,7 @@ export default function Navbar() {
             <span className="text-sm font-bold tracking-tight text-white sm:hidden">ScriptStation<span className="text-violet-300">V2</span></span>
           </Link>
 
-          <nav className="ml-auto hidden min-w-0 flex-1 items-center justify-center gap-0.5 xl:flex">
+          <nav className="ml-auto hidden min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto scrollbar 2xl:flex">
             {mainNav.map((item) => {
               const Icon = item.icon;
               const active = isActivePath(location.pathname, item.href);
@@ -132,7 +132,7 @@ export default function Navbar() {
             })}
           </nav>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-1.5 xl:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-1.5 2xl:flex">
             {user ? (
               <>
                 <Link to="/dashboard" title="Dashboard" className="inline-flex max-w-36 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-2.5 py-2 text-xs text-zinc-300 transition hover:bg-white/[0.08]">
@@ -156,14 +156,14 @@ export default function Navbar() {
             onClick={() => setMenuOpen((value) => !value)}
             aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={menuOpen}
-            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.09] xl:hidden"
+            className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition hover:bg-white/[0.09] 2xl:hidden"
           >
             {menuOpen ? <X size={21} /> : <Menu size={21} />}
           </button>
         </div>
 
         {menuOpen && (
-          <div className="mx-auto mt-2.5 w-full max-w-[1500px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#101014]/[0.97] p-3 shadow-2xl shadow-black/50 backdrop-blur-3xl sm:rounded-[24px] sm:p-4 xl:hidden">
+          <div className="mx-auto mt-2.5 w-full max-w-[1500px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#101014]/[0.97] p-3 shadow-2xl shadow-black/50 backdrop-blur-3xl sm:rounded-[24px] sm:p-4 2xl:hidden">
             <div className="mb-3 flex items-center justify-between px-1">
               <div>
                 <p className="text-sm font-bold text-white">Navigasi</p>
