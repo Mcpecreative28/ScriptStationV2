@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, classifyLink } = require("./amfinder-song-search.cjs");
+const { PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, classifyLink } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -120,4 +120,23 @@ test("parses TikTok public search HTML when hydration JSON is present", () => {
   const videos = collectTikTokVideosFromHtml(html, "Memory Reboot");
   assert.equal(videos.length, 1);
   assert.match(videos[0].url, /@am\.creator\/video\/7351234567890123456$/);
+});
+
+
+test("builds platform-aware song plus preset discovery queries", () => {
+  const youtube = buildDiscoveryQueries("Memory Reboot", "youtube");
+  const tiktok = buildDiscoveryQueries("Memory Reboot", "tiktok");
+  assert.ok(youtube.some((query) => /Memory Reboot.*alight motion preset/i.test(query)));
+  assert.ok(youtube.some((query) => /AM preset XML/i.test(query)));
+  assert.ok(tiktok.some((query) => /Memory Reboot.*preset AM/i.test(query)));
+  assert.ok(tiktok.some((query) => /Memory Reboot.*XML preset/i.test(query)));
+  assert.ok(youtube.some((query) => /Memory Reboot.*preset lyrics edit/i.test(query)));
+  assert.ok(!youtube.some((query) => /#memoryreboot/i.test(query)));
+});
+
+test("ranks candidates by song match and preset context instead of platform alone", () => {
+  const relevant = { title: "Memory Reboot Alight Motion preset XML", description: "#alightmotionpreset", platformId: "youtube" };
+  const irrelevant = { title: "Official Music Video - Memory Reboot", description: "Full song", platformId: "youtube" };
+  assert.ok(scoreCandidateRelevance(relevant, "Memory Reboot", "youtube") > scoreCandidateRelevance(irrelevant, "Memory Reboot", "youtube"));
+  assert.equal(rankCandidates([irrelevant, relevant], "Memory Reboot", "youtube")[0], relevant);
 });
