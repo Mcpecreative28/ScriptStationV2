@@ -384,6 +384,7 @@ export default function Listing({
     availableTypes,
     availablePlatforms,
     availableAuthors,
+    loading,
     languageFilter,
     typeFilter,
     platformFilter,

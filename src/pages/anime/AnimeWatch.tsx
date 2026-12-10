@@ -201,11 +201,8 @@ export default function AnimeWatch() {
             <div className="border border-white/15 bg-black">
               <div className="relative aspect-video w-full bg-black">
                 {loading ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-2">
-                    <Loader2 size={28} className="animate-spin text-[#ff5522]" />
-                    <p className="font-mono text-xs text-zinc-500">
-                      CONNECTING TO SERVER 0{server}...
-                    </p>
+                  <div className="h-full w-full p-4 sm:p-6" aria-label="Menyiapkan pemutar" aria-busy="true">
+                    <div className="ss-skeleton-block h-full w-full rounded-xl" />
                   </div>
                 ) : error ? (
                   <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">

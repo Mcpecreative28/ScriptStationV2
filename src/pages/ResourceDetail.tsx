@@ -23,6 +23,7 @@ import {
 import { onAuthStateChanged } from 'firebase/auth';
 
 import Shell from '../components/Shell';
+import { PageSkeleton } from '../components/Skeleton';
 import { auth, db } from '../lib/firebase';
 import type { Resource } from '../data/mock';
 
@@ -354,27 +355,7 @@ export default function ResourceDetail() {
   }
 
   if (loading) {
-    return (
-      <Shell>
-        <main className="mx-auto max-w-5xl px-4 pb-16 pt-32 sm:px-6">
-          <div className="glass relative flex min-h-80 flex-col items-center justify-center overflow-hidden rounded-3xl">
-            <div className="pointer-events-none absolute h-48 w-48 rounded-full bg-violet-500/[.08] blur-[80px]" />
-
-            <div className="relative grid h-14 w-14 place-items-center rounded-2xl border border-white/[.09] bg-white/[.04]">
-              <Loader2 size={23} className="animate-spin text-zinc-300" />
-            </div>
-
-            <p className="mt-5 text-sm font-medium text-zinc-300">
-              Loading resource
-            </p>
-
-            <p className="mt-2 text-xs text-zinc-600">
-              Mengambil detail resource...
-            </p>
-          </div>
-        </main>
-      </Shell>
-    );
+    return <Shell><PageSkeleton /></Shell>;
   }
 
   if (error || !resource) {
