@@ -65,3 +65,20 @@ test("resolves referenced rows from a raw React Flight response", () => {
 
   assert.deepEqual(VoratoonClient.extractInitialData(body), expected);
 });
+
+test("reassembles Flight rows split across multiple push calls", () => {
+  const expected = {
+    series: [{ id: "series-split", data: { slug: "split", title: "Split chunk" } }],
+    seriesMeta: { page: 2, lastPage: 5 },
+  };
+  const row = `0:${JSON.stringify(expected)}`;
+  const splitAt = Math.floor(row.length / 2);
+  const first = JSON.stringify([1, row.slice(0, splitAt)]);
+  const second = JSON.stringify([1, row.slice(splitAt)]);
+  const html = [
+    `<script>self.__next_f.push(${first})</script>`,
+    `<script>self.__next_f.push(${second})</script>`,
+  ].join("");
+
+  assert.deepEqual(VoratoonClient.extractInitialData(html), expected);
+});
