@@ -14,6 +14,8 @@ const PLATFORM_HOSTS = {
 };
 const PLATFORM_LABELS = {
   tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram",
+  facebook: "Facebook", x: "X", threads: "Threads",
+  bluesky: "Bluesky", mastodon: "Mastodon",
   snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
 };
 const PLATFORM_CAPABILITIES = {
