@@ -185,6 +185,7 @@ async function fetchAniWanApi(
   return cachedRequest(`ss:v2:aniwan:${requestUrl}`, async () => {
     const res = await fetch(requestUrl, {
     headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(20_000),
   });
     const text = await res.text();
     if (!text || text.trim().startsWith('<')) {

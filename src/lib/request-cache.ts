@@ -17,7 +17,18 @@ export async function cachedRequest<T>(
 
   const request = loader()
     .then((value) => {
-      cache.set(key, { value, expiresAt: Date.now() + Math.max(0, ttlMs) });
+      if (value !== null && value !== undefined && ttlMs > 0) {
+        const timestamp = Date.now();
+        for (const [cachedKey, entry] of cache) {
+          if (entry.expiresAt <= timestamp) cache.delete(cachedKey);
+        }
+        while (cache.size >= 80) {
+          const oldestKey = cache.keys().next().value;
+          if (oldestKey === undefined) break;
+          cache.delete(oldestKey);
+        }
+        cache.set(key, { value, expiresAt: timestamp + ttlMs });
+      }
       return value;
     })
     .finally(() => {

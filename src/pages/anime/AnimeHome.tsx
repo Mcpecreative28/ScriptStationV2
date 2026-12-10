@@ -173,7 +173,7 @@ export function AnimeBottomBar({
 async function safeFetchJson(url: string) {
   return cachedRequest(`ss:v2:anime:${url}`, async () => {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
       const text = await res.text();
       if (!text || text.trim().startsWith('<')) return null;
       return JSON.parse(text);
