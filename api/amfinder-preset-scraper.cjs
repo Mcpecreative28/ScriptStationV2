@@ -935,18 +935,40 @@ async function scrapeInstagram(url) {
   let shortcodeMatch = workingUrl.match(/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
   if (!shortcodeMatch || /\/share\//i.test(workingUrl)) {
     try {
-      const shareRes = await fetch(workingUrl, {
-        method: "GET",
-        headers: {
-          "User-Agent": userAgent,
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        },
-        redirect: "follow",
-        signal: AbortSignal.timeout(4000),
-      });
-      if (shareRes.url) {
-        workingUrl = shareRes.url;
-        shortcodeMatch = workingUrl.match(/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+      for (let redirectCount = 0; redirectCount < 4; redirectCount++) {
+        const shareRes = await fetch(workingUrl, {
+          method: "GET",
+          headers: {
+            "User-Agent": userAgent,
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          },
+          redirect: "manual",
+          signal: AbortSignal.timeout(4000),
+        });
+
+        if ([301, 302, 303, 307, 308].includes(shareRes.status)) {
+          const location = shareRes.headers.get("location");
+          await shareRes.body?.cancel();
+          if (!location) break;
+
+          const nextUrl = new URL(location, workingUrl);
+          const host = nextUrl.hostname.toLowerCase().replace(/^www\./, "");
+          const allowed = ["instagram.com", "instagr.am", "ig.me"].some(
+            (domain) => host === domain || host.endsWith(`.${domain}`)
+          );
+          if (nextUrl.protocol !== "https:" || !allowed) break;
+
+          workingUrl = nextUrl.toString();
+          shortcodeMatch = workingUrl.match(/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+          if (shortcodeMatch && !/\/share\//i.test(workingUrl)) break;
+          continue;
+        }
+
+        if (shareRes.ok && shareRes.url) {
+          workingUrl = shareRes.url;
+          shortcodeMatch = workingUrl.match(/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+        }
+        break;
       }
     } catch {}
   }
