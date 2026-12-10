@@ -1458,8 +1458,8 @@ function decodePublicHtml(value) {
 
 function readPublicMeta(html, key, attribute = "property") {
   const patterns = [
-    new RegExp("<meta[^>]+" + attribute + "=[\"\']" + key + "[\"\'][^>]+content=[\"\']([^\"\']*)[\"\'][^>]*>", "i"),
-    new RegExp("<meta[^>]+content=[\"\']([^\"\']*)[\"\'][^>]+" + attribute + "=[\"\']" + key + "[\"\'][^>]*>", "i"),
+    new RegExp('<meta[^>]+\\b' + attribute + '="' + key + '"[^>]+\\bcontent="([^"]*)"[^>]*>', "i"),
+    new RegExp('<meta[^>]+\\bcontent="([^"]*)"[^>]+\\b' + attribute + '="' + key + '"[^>]*>', "i"),
   ];
   for (const pattern of patterns) {
     const match = String(html || "").match(pattern);
