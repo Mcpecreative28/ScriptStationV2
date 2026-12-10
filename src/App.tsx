@@ -31,8 +31,9 @@ function RouteMemory() {
   useLayoutEffect(() => {
     const key = `ss:v2:scroll:${location.key}`;
     if (navigationType === 'POP') {
-      const saved = sessionStorage.getItem(key);
-      window.scrollTo(0, saved ? Number(saved) || 0 : 0);
+      let saved = 0;
+      try { saved = Number(sessionStorage.getItem(key)) || 0; } catch {}
+      window.scrollTo(0, saved);
     } else {
       window.scrollTo(0, 0);
     }
