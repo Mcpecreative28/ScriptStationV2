@@ -76,57 +76,120 @@ class VoratoonClient {
   static extractInitialData(html) {
     if (!html || typeof html !== "string") return null;
 
-    const pushRegex = /self\.__next_f\.push\(\[1,\s*"([\s\S]*?)"\]\)/g;
-    let match;
+    function findCandidate(value, depth = 0) {
+      if (!value || typeof value !== "object" || depth > 24) return null;
 
-    while ((match = pushRegex.exec(html)) !== null) {
-      const rawChunk = match[1];
-      if (!rawChunk.includes("initialData")) continue;
-
-      const unescaped = rawChunk.replace(/\\"/g, '"').replace(/\\\\/g, "\\");
-      const marker = '"initialData":';
-      const markerIdx = unescaped.indexOf(marker);
-
-      if (markerIdx === -1) continue;
-
-      const start = markerIdx + marker.length;
-      let openBraces = 0;
-      let inString = false;
-      let escape = false;
-      let end = -1;
-
-      for (let i = start; i < unescaped.length; i++) {
-        const char = unescaped[i];
-        if (escape) {
-          escape = false;
-          continue;
+      if (!Array.isArray(value)) {
+        if (value.initialData && typeof value.initialData === "object") {
+          const nested = findCandidate(value.initialData, depth + 1);
+          return nested || value.initialData;
         }
-        if (char === "\\") {
-          escape = true;
-          continue;
+
+        if (
+          Object.prototype.hasOwnProperty.call(value, "series") ||
+          Object.prototype.hasOwnProperty.call(value, "chapter") ||
+          Array.isArray(value.chapters) ||
+          Array.isArray(value.genres)
+        ) {
+          return value;
         }
-        if (char === '"') {
-          inString = !inString;
-          continue;
-        }
-        if (!inString) {
-          if (char === "{") {
-            openBraces++;
-          } else if (char === "}") {
-            openBraces--;
-            if (openBraces === 0) {
-              end = i + 1;
+      }
+
+      const children = Array.isArray(value) ? value : Object.values(value);
+      for (const child of children) {
+        const found = findCandidate(child, depth + 1);
+        if (found) return found;
+      }
+
+      return null;
+    }
+
+    function scanJsonObjects(source) {
+      for (let start = 0; start < source.length; start++) {
+        const opening = source[start];
+        if (opening !== "{" && opening !== "[") continue;
+
+        const stack = [];
+        let inString = false;
+        let escaped = false;
+
+        for (let index = start; index < source.length; index++) {
+          const char = source[index];
+
+          if (inString) {
+            if (escaped) {
+              escaped = false;
+            } else if (char === "\\") {
+              escaped = true;
+            } else if (char === '"') {
+              inString = false;
+            }
+            continue;
+          }
+
+          if (char === '"') {
+            inString = true;
+            continue;
+          }
+
+          if (char === "{" || char === "[") {
+            stack.push(char);
+            continue;
+          }
+
+          if (char === "}" || char === "]") {
+            const expected = char === "}" ? "{" : "[";
+            if (stack.pop() !== expected) break;
+
+            if (stack.length === 0) {
+              try {
+                const parsed = JSON.parse(source.slice(start, index + 1));
+                const candidate = findCandidate(parsed);
+                if (candidate) return candidate;
+                start = index;
+              } catch {
+                // Continue scanning; the surrounding Flight payload may contain
+                // protocol markers or escaped JSON between valid objects.
+              }
               break;
             }
           }
         }
       }
 
-      if (end !== -1) {
-        const jsonSegment = unescaped.slice(start, end);
-        try {
-          return JSON.parse(jsonSegment);
-        } catch (_) {}
+      return null;
+    }
+
+    const chunks = [];
+    const pushRegex = /self\\.__next_f\\.push\\(\\s*(\\[[\\s\\S]*?\\])\\s*\\)/g;
+    let match;
+
+    while ((match = pushRegex.exec(html)) !== null) {
+      try {
+        const payload = JSON.parse(match[1]);
+        if (payload[0] === 1 && typeof payload[1] === "string") {
+          chunks.push(payload[1]);
+        }
+      } catch {
+        // Ignore malformed hydration chunks and continue with the next one.
+      }
+    }
+
+    for (const chunk of chunks) {
+      const found = scanJsonObjects(chunk);
+      if (found) return found;
+    }
+
+    const nextDataMatch = html.match(
+      /<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\\s\\S]*?)<\\/script>/i
+    );
+
+    if (nextDataMatch) {
+      try {
+        const found = findCandidate(JSON.parse(nextDataMatch[1]));
+        if (found) return found;
+      } catch {
+        // Invalid __NEXT_DATA__ is treated as an empty provider response.
       }
     }
 
