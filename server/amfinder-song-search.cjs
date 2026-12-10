@@ -39,7 +39,7 @@ function parseBingRss(xml, platform) {
   const output = [], seen = new Set();
   for (const item of items) {
     const title = readTag(item, "title"), url = readTag(item, "link"), description = readTag(item, "description");
-    if (!url || !isPlatformUrl(url, platform) || seen.has(url)) continue;
+    if (!url || !isPlatformUrl(url, platform) || seen.has(url) || !containsPresetHashtag(title + " " + description)) continue;
     seen.add(url);
     output.push({ title: title || url, url, description: description.slice(0, 900), platform: PLATFORM_LABELS[platform], platformId: platform });
   }
@@ -49,16 +49,19 @@ function slugifySong(value) {
   return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
 }
+const PRESET_HASHTAGS = [
+  "#alightmotionpreset", "#presetalightmotion", "#presetam", "#ampreset",
+  "#alightmotionxml", "#xmlalightmotion", "#presetxml", "#presetalightmotionxml",
+  "#alightmotionpresets", "#alightmotionpresetxml", "#amxml", "#amvelocity",
+  "#velocitypreset", "#presetvelocity", "#alightmotionindonesia",
+];
 function buildSongHashtags(song) {
-  const slug = slugifySong(song);
-  const compact = String(song || "").trim().replace(/\s+/g, " ");
-  const tags = [
-    "#alightmotion", "#alightmotionpreset", "#presetalightmotion",
-    "#alightmotionxml", "#xmlalightmotion", "#ampreset", "#amvelocity",
-    "#velocitypreset", "#presetxml",
-  ];
-  if (slug) tags.unshift("#" + slug, "#" + slug + "alightmotion", "#" + slug + "preset", "#" + slug + "edit");
-  return { compact, tags: [...new Set(tags)].slice(0, 14) };
+  const compact = String(song || "").trim().replace(/\\s+/g, " ");
+  return { compact, tags: [...PRESET_HASHTAGS] };
+}
+function containsPresetHashtag(value) {
+  const text = String(value || "").toLowerCase();
+  return PRESET_HASHTAGS.some((tag) => text.includes(tag));
 }
 function normalizeSearchTerms(song) {
   const clean = String(song || "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
@@ -71,13 +74,11 @@ function buildPlatformQueries(song, platform) {
   const { clean, words } = normalizeSearchTerms(song);
   const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
   const { tags } = buildSongHashtags(clean);
-  const context = "(alight motion OR alightmotion OR preset OR xml OR velocity OR edit)";
-  const phrase = "(" + domains + ') "' + clean.replace(/"/g, "") + '" ' + context;
+  const hashtagQuery = "(" + tags.map((tag) => '"' + tag + '"').join(" OR ") + ")";
+  const phrase = "(" + domains + ') "' + clean.replace(/"/g, "") + '" ' + hashtagQuery;
   const partialTerms = words.map((word) => '"' + word.replace(/"/g, "") + '"').join(" OR ");
-  const partial = "(" + domains + ") (" + partialTerms + ") " + context;
-  const hashtagQuery = tags.slice(0, 8).map((tag) => '"' + tag + '"').join(" OR ");
-  const hashtags = "(" + domains + ") (" + hashtagQuery + ") " + context;
-  return [...new Set([phrase, partial, hashtags])];
+  const partial = "(" + domains + ") (" + partialTerms + ") " + hashtagQuery;
+  return [...new Set([phrase, partial])];
 }
 function buildPlatformQuery(song, platform) {
   const queries = buildPlatformQueries(song, platform);
@@ -147,7 +148,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()].slice(0, 30);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
-  const scanCandidates = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId)).slice(0, 5);
+  const scanCandidates = uniqueSources.filter((source) => ["tiktok", "youtube", "instagram"].includes(source.platformId) && containsPresetHashtag(source.title + " " + source.description)).slice(0, 5);
   const scans = await mapConcurrent(scanCandidates, 2, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
@@ -202,4 +203,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, parseBingRss, classifyLink, searchSongPresets };
