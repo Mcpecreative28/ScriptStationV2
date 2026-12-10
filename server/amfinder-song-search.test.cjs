@@ -6,7 +6,7 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
   assert.equal(result.compact, "Those Eyes");
   assert.deepEqual(result.tags, PRESET_HASHTAGS);
-  assert.equal(result.tags.length, 72);
+  assert.equal(result.tags.length, 68);
   assert.ok(result.tags.includes("#alightmotionpreset"));
   assert.ok(result.tags.includes("#editorindonesia"));
   assert.ok(!result.tags.includes("#thoseeyes"));
