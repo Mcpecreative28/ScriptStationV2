@@ -1,6 +1,6 @@
 
 import type { ReactNode } from 'react';
-import { ArrowUpRight, Command } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import Navbar from './Navbar';
 
 export default function Shell({
@@ -9,7 +9,7 @@ export default function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="ss-shell noise relative flex min-h-screen flex-col overflow-clip bg-[#09090b] text-zinc-100">
+    <div className="ss-shell noise relative flex min-h-screen flex-col overflow-clip bg-[#080a0f] text-zinc-100">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10"
@@ -25,7 +25,7 @@ export default function Shell({
       </div>
 
       <footer className="mt-16 border-t border-white/[0.07]">
-        <div className="mx-auto max-w-7xl px-5 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-5 py-9 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <a
