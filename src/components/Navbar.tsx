@@ -78,6 +78,7 @@ export default function Navbar() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setMenuOpen(false);
         setPaletteOpen((open) => !open);
       } else if (event.key === 'Escape') {
         setPaletteOpen(false);
@@ -167,7 +168,7 @@ export default function Navbar() {
             </span>
           </Link>
 
-          <button type="button" className="ss-command-trigger" onClick={() => setPaletteOpen(true)} aria-label="Open quick navigation">
+          <button type="button" className="ss-command-trigger" onClick={() => { setMenuOpen(false); setPaletteOpen(true); }} aria-label="Open quick navigation">
             <Search size={15} />
             <span>Search pages and tools</span>
             <kbd>Ctrl K</kbd>
@@ -191,7 +192,7 @@ export default function Navbar() {
               </Link>
             )}
             <div className="ss-topbar__menu">
-              <button ref={menuButtonRef} type="button" onClick={() => setMenuOpen((value) => !value)}
+              <button ref={menuButtonRef} type="button" onClick={() => { setPaletteOpen(false); setMenuOpen((value) => !value); }}
                 aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen}
                 aria-haspopup="true" aria-controls="ss-navigation-panel" className="ss-topbar__action">
                 {menuOpen ? <X size={17} /> : <Menu size={17} />}
