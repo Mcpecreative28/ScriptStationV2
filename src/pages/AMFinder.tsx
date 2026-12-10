@@ -7,12 +7,10 @@ import {
   ExternalLink,
   FileCode2,
   Film,
-  Layers,
   Link2,
   LoaderCircle,
   LockKeyhole,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
   TriangleAlert,
 } from 'lucide-react';
@@ -359,7 +357,6 @@ export default function AMFinder() {
         <div className="mx-auto max-w-5xl">
           <header className="border-b border-white/10 pb-5">
             <div><p className="mb-2 text-xs font-medium text-[#c6df75]">AM Finder <span className="text-zinc-600">/ Preset discovery</span></p><h1 className="max-w-2xl text-2xl font-semibold leading-tight tracking-[-.035em] text-white sm:text-4xl">Temukan preset Alight Motion.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Cari berdasarkan lagu atau periksa tautan video. Hasil hanya menampilkan sumber publik yang berhasil diperiksa.</p></div>
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10"><div className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Format</p><p className="mt-2 text-sm font-semibold text-white">5MB / XML</p></div><div className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Mode</p><p className="mt-2 text-sm font-semibold text-white">Deep scan</p></div><div className="col-span-2 flex items-center gap-2 bg-[#151b18] px-4 py-3 text-xs text-zinc-400"><ShieldCheck size={14} className="text-[#c6df75]"/> Hanya tautan publik yang dapat diakses</div></div>
           </header>
           <AmSongDiscovery />
           <details open={Boolean(result || loading || error)} className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#111713]">
