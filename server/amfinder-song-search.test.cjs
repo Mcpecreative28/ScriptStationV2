@@ -33,7 +33,7 @@ test("searches partial words independently of complete song title and hashtags",
   assert.equal(queries.length, 3);
   assert.match(queries[0], /"Those Eyes"/);
   assert.match(queries[1], /"those" OR "eyes"/);
-  assert.match(queries[1], /site:tiktok\\.com/);
+  assert.match(queries[1], /site:tiktok\.com/);
   assert.match(queries[2], /#thoseeyes/);
   assert.equal(buildPlatformQueries("those", "youtube").length, 3);
 });
