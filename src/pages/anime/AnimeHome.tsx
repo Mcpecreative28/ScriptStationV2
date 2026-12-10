@@ -293,7 +293,7 @@ export default function AnimeHome() {
   const featured = spotlightPool[heroIndex] || popular[0];
 
   return (
-    <div className="min-h-[100dvh] bg-[#070709] pb-24 text-zinc-100">
+    <div className="ss-feature-page ss-anime-page min-h-[100dvh] bg-[#070709] pb-24 text-zinc-100">
       <Navbar />
 
       <main className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-6 sm:pt-24">
