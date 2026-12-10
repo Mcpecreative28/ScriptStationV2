@@ -483,7 +483,7 @@ export default function Downloader() {
 
   return (
     <Shell>
-      <main className="downloader-page relative min-h-[70vh] overflow-hidden px-4 pb-14 pt-8 text-white sm:px-6 lg:px-8">
+      <main className="ss-feature-page downloader-page relative min-h-[70vh] overflow-hidden px-4 pb-14 pt-8 text-white sm:px-6 lg:px-8">
         <style>{`
           .downloader-page { contain: layout style; }
           .downloader-page .loader-panel { background: rgba(255,255,255,.025); }
