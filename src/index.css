@@ -541,3 +541,29 @@ body { background: #0a100d; }
 @media (prefers-reduced-motion: reduce) {
   .ss-topbar__action,.ss-sidebar__link,.ss-am-discovery article { transition: none !important; }
 }
+
+
+.ss-home-hero {
+  border-color: rgba(201,225,138,.13) !important;
+  background:
+    radial-gradient(ellipse at 88% 18%,rgba(201,225,138,.105),transparent 27rem),
+    radial-gradient(ellipse at 14% 100%,rgba(73,117,84,.11),transparent 30rem),
+    linear-gradient(135deg,#101a13,#0b120e 68%,#101811) !important;
+  box-shadow: 0 28px 82px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.035) !important;
+}
+.ss-home-hero h1 { letter-spacing: -.075em; }
+.ss-home-hero a { transition: transform .4s cubic-bezier(.22,.8,.22,1),border-color .4s cubic-bezier(.22,.8,.22,1),background .4s cubic-bezier(.22,.8,.22,1),color .4s cubic-bezier(.22,.8,.22,1); }
+.ss-home-hero a:active { transform: scale(.985); }
+.ss-home-hero .bg-white\/\[0\.018\] { background: rgba(201,225,138,.018); }
+.ss-home-hero .text-zinc-600 { color: #809082; }
+.ss-home-hero .text-zinc-500 { color: #9aa79a; }
+.ss-home-hero .border-white\/\[0\.08\] { border-color: rgba(220,235,215,.09); }
+.ss-home-hero .bg-white\/\[0\.035\] { background: rgba(220,235,215,.035); }
+.ss-home-hero .text-zinc-300 { color: #d5dfd1; }
+.ss-home-hero .text-zinc-400 { color: #aab5a8; }
+.ss-am-discovery section { scroll-margin-top: 6rem; }
+.ss-am-discovery .ss-coverage-card { min-width: 0; }
+@media (max-width: 640px) {
+  .ss-home-hero { border-radius: 22px !important; }
+  .ss-home-hero h1 { max-width: 10ch; font-size: clamp(2.8rem,14vw,4.2rem); }
+}
