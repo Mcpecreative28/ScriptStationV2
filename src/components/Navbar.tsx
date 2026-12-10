@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -57,6 +57,7 @@ export default function Navbar() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -105,9 +106,17 @@ export default function Navbar() {
   useEffect(() => {
     if (!menuOpen) return;
     const previous = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
     document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = previous;
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [menuOpen]);
 
@@ -226,10 +235,12 @@ export default function Navbar() {
         </div>
 
         <button
+          ref={menuButtonRef}
           type="button"
           onClick={() => setMenuOpen((value) => !value)}
           aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
           aria-expanded={menuOpen}
+          aria-haspopup="true"
           aria-controls="ss-navigation-panel"
           className="ml-auto inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 text-zinc-200 transition hover:bg-white/[0.09] xl:ml-1"
         >
@@ -243,6 +254,8 @@ export default function Navbar() {
       {menuOpen && (
         <div
           id="ss-navigation-panel"
+          role="region"
+          aria-label="Menu navigasi"
           className="mx-auto mt-2.5 w-full max-w-[1500px] overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0d1119]/[0.98] p-3 shadow-2xl shadow-black/50 backdrop-blur-3xl sm:p-4"
         >
           <div className="mb-3 flex items-center justify-between px-1">

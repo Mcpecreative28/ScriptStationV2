@@ -1,9 +1,8 @@
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   signInWithPopup,
-  signOut,
   type User,
 } from 'firebase/auth';
 import {
@@ -35,11 +34,10 @@ export default function Login() {
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
-  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
 
   const handleGoogleLogin = async () => {
-    if (loading || resetting) return;
+    if (loading) return;
 
     setLoading(true);
     setError('');
@@ -89,23 +87,6 @@ export default function Login() {
     }
   };
 
-  const handleLogoutTest = async () => {
-    if (loading || resetting) return;
-
-    setResetting(true);
-    setError('');
-
-    try {
-      if (auth) {
-        await signOut(auth);
-      }
-    } catch (error: unknown) {
-      setError(getFirebaseErrorMessage(error));
-    } finally {
-      setResetting(false);
-    }
-  };
-
   return (
     <Shell>
       <main className="relative isolate flex min-h-[calc(100vh-5rem)] items-center justify-center overflow-hidden px-4 py-12 sm:px-6 lg:py-16">
@@ -123,11 +104,11 @@ export default function Login() {
           <section className="hidden lg:block">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.035] px-3.5 py-2 text-xs font-medium text-zinc-300">
               <Sparkles className="h-3.5 w-3.5 text-violet-300" />
-              <span>One account. More possibilities.</span>
+              <span>Satu akun untuk semua ruang.</span>
             </div>
 
             <h1 className="mt-7 max-w-xl text-5xl font-semibold leading-[1.12] tracking-tight text-white xl:text-6xl">
-              Your next idea
+              Mulai dari sini
               <span className="mt-1 block bg-gradient-to-r from-violet-300 via-fuchsia-300 to-blue-300 bg-clip-text text-transparent">
                 starts here.
               </span>
@@ -162,7 +143,7 @@ export default function Login() {
 
             <div className="mt-10 flex items-center gap-2 text-xs text-zinc-500">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Built for the developer community
+              Ruang berbagi untuk komunitas developer
             </div>
           </section>
 
@@ -180,13 +161,13 @@ export default function Login() {
 
                 <div className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-1.5 text-[11px] text-zinc-400">
                   <LockKeyhole className="h-3.5 w-3.5" />
-                  Secure sign-in
+                  Login aman
                 </div>
               </div>
 
               <div className="mt-7">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300">
-                  Welcome back
+                  Selamat datang
                 </p>
 
                 <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-[2.1rem]">
@@ -231,7 +212,7 @@ export default function Login() {
               <button
                 type="button"
                 onClick={handleGoogleLogin}
-                disabled={loading || resetting || !firebaseConfigured}
+                disabled={loading || !firebaseConfigured}
                 className="group mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-4 text-sm font-semibold text-zinc-950 shadow-lg shadow-black/10 transition duration-200 hover:-translate-y-0.5 hover:bg-zinc-100 hover:shadow-xl hover:shadow-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c0c12] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
               >
                 {loading ? (
@@ -251,7 +232,7 @@ export default function Login() {
               <div className="my-6 flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/[0.08]" />
                 <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-zinc-600">
-                  Simple and secure
+                  Aman dan sederhana
                 </span>
                 <div className="h-px flex-1 bg-white/[0.08]" />
               </div>
@@ -284,14 +265,12 @@ export default function Login() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleLogoutTest}
-                disabled={loading || resetting}
-                className="mt-5 w-full rounded-xl px-3 py-2.5 text-xs text-zinc-500 transition hover:bg-white/[0.04] hover:text-zinc-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
+              <Link
+                to="/"
+                className="mt-5 flex min-h-10 items-center justify-center rounded-xl px-3 py-2.5 text-xs text-zinc-500 transition hover:bg-white/[0.04] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
               >
-                {resetting ? 'Mereset sesi...' : 'Reset sesi login'}
-              </button>
+                Kembali ke beranda
+              </Link>
 
               <p className="mt-5 text-center text-[10px] leading-5 text-zinc-600">
                 Dengan masuk, kamu menggunakan layanan
@@ -302,7 +281,7 @@ export default function Login() {
             <p className="mt-5 text-center text-[11px] text-zinc-600">
               ScriptStationV2
               <span className="mx-2 text-zinc-700">/</span>
-              Developer resource hub
+              Ruang resource developer
             </p>
           </section>
         </div>
