@@ -17,3 +17,17 @@ export function ResourceGridSkeleton({ count = 6 }: { count?: number }) {
     {Array.from({length:count},(_,index)=><div key={index} className="overflow-hidden rounded-2xl border border-white/[.07] bg-white/[.025]"><Bar className="aspect-[16/9] w-full rounded-none" /><div className="space-y-3 p-5"><Bar className="h-3 w-1/4" /><Bar className="h-5 w-4/5" /><Bar className="h-3 w-full" /><Bar className="h-3 w-2/3" /><div className="flex gap-2 pt-2"><Bar className="h-7 w-16" /><Bar className="h-7 w-20" /></div></div></div>)}
   </div>;
 }
+
+export function TableSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-white/[.08]" aria-label="Memuat daftar" aria-busy="true">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center gap-4 border-b border-white/[.06] p-4 last:border-0">
+          <Bar className="h-9 w-9 shrink-0 rounded-lg" />
+          <div className="min-w-0 flex-1"><Bar className="h-3 w-1/3" /><Bar className="mt-2 h-3 w-2/3" /></div>
+          <Bar className="h-7 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
