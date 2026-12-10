@@ -394,9 +394,7 @@ export default function Downloader() {
 
   const selected = SERVICES.find((service) => service.id === serviceId) ?? SERVICES[0];
 
-  function selectService(id: ServiceId) {
-    setServiceId(id);
-    setError('');
+  function selectService(id: ServiceId) {\n    const nextService = SERVICES.find((service) => service.id === id);\n    if (nextService?.resolutions && !nextService.resolutions.includes(resolution)) {\n      setResolution(nextService.resolutions.includes('720') ? '720' : nextService.resolutions[0]);\n    }\n    setServiceId(id);\n    setError('');
     setResult(null);
     setShowDetails(false);
   }
@@ -483,7 +481,7 @@ export default function Downloader() {
 
   return (
     <Shell>
-      <main className="ss-feature-page downloader-page relative min-h-[70vh] overflow-hidden px-4 pb-14 pt-8 text-white sm:px-6 lg:px-8">
+      <main className="ss-feature-page downloader-page relative min-h-[70vh] overflow-hidden px-4 pb-14 pt-28 text-white sm:px-6 sm:pt-32 lg:px-8">
         <style>{`
           .downloader-page { contain: layout style; }
           .downloader-page .loader-panel { background: rgba(255,255,255,.025); }
