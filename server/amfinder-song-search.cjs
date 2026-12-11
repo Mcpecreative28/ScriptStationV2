@@ -383,6 +383,114 @@ function normalizeSocialCrawlItems(items) {
   }
   return [...new Map(output.map((item) => [item.url, item])).values()];
 }
+async function socialCrawlGet(path, params) {
+  const apiKey = process.env.SOCIALCRAWL_API_KEY;
+  if (!apiKey) throw new Error("SOCIALCRAWL_API_KEY belum dikonfigurasi.");
+  const url = new URL("https://www.socialcrawl.dev/v1/" + path);
+  for (const [key, value] of Object.entries(params || {})) if (value != null && value !== "") url.searchParams.set(key, String(value));
+  const response = await fetch(url, {
+    headers: { "x-api-key": apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload?.success !== true) {
+    const message = payload?.error?.message || payload?.message || ("SocialCrawl HTTP " + response.status);
+    throw new Error(String(message).slice(0, 220));
+  }
+  return payload;
+}
+function collectSocialCrawlCommentText(items) {
+  const comments = [], replies = [];
+  const visit = (item, nested = false) => {
+    if (!item || typeof item !== "object") return;
+    const content = item.content && typeof item.content === "object" ? item.content : {};
+    const value = String(content.text || item.text || item.message || item.body || "").trim();
+    if (value) (nested ? replies : comments).push(value);
+    const children = item.replies || item.children || item.comments || [];
+    if (Array.isArray(children)) for (const child of children) visit(child, true);
+  };
+  for (const item of Array.isArray(items) ? items : []) visit(item, false);
+  return { comments, replies };
+}
+async function scanSocialCrawlFallback(source) {
+  const platform = source.platformId;
+  if (!process.env.SOCIALCRAWL_API_KEY || !["tiktok", "youtube"].includes(platform)) return null;
+  const path = platform === "tiktok" ? "tiktok/post" : "youtube/video";
+  const commentPath = platform === "tiktok" ? "tiktok/post/comments" : "youtube/video/comments";
+  const [detailPayload, commentPayload] = await Promise.all([
+    socialCrawlGet(path, { url: source.url }),
+    socialCrawlGet(commentPath, { url: source.url, max_items: 50 }),
+  ]);
+  const post = detailPayload?.data?.post || detailPayload?.data?.video || detailPayload?.data || {};
+  const content = post.content || {};
+  const author = post.author || {};
+  const commentsData = commentPayload?.data?.items || commentPayload?.data?.comments || [];
+  const { comments, replies } = collectSocialCrawlCommentText(commentsData);
+  const description = String(content.text || content.caption || post.description || post.title || "");
+  const allText = [description, ...comments, ...replies];
+  const tags = new Set();
+  for (const text of allText) {
+    for (const tag of text.match(/#[a-z0-9_]+/gi) || []) {
+      if (PRESET_HASHTAGS.includes(tag.toLowerCase())) tags.add(tag.toLowerCase());
+    }
+  }
+  const presetLinks = [], otherLinks = [];
+  for (const url of [...new Set(allText.flatMap(extractLinks))]) {
+    if (isPresetUrl(url)) presetLinks.push({
+      url,
+      type: /alight\.link|alightcreative|alightmotion/i.test(url) ? "5mb" : "xml",
+      title: "Preset Alight Motion",
+    });
+    else otherLinks.push({ url, label: classifyLink(url) });
+  }
+  const title = String(content.text || post.title || source.title || "Video publik");
+  const thumbnail = content.thumbnail_url || content.cover_url || source.cover || "";
+  return {
+    status: true,
+    result: {
+      found: presetLinks.length > 0 || tags.size > 0,
+      totalPresets: presetLinks.length,
+      platform,
+      author: author.username ? "@" + author.username : author.name || source.author || "",
+      videoUrl: post.url || source.url,
+      video: {
+        title: title.slice(0, 240),
+        description: description.slice(0, 4000),
+        cover: typeof thumbnail === "string" ? thumbnail : "",
+        duration: Number(content.duration_seconds || post.duration_seconds || 0),
+        stats: post.engagement || {},
+      },
+      presetHashtags: [...tags],
+      presetLinks,
+      otherLinks,
+      evidenceSources: [
+        ...(description ? [platform === "tiktok" ? "SocialCrawl TikTok caption" : "SocialCrawl YouTube description"] : []),
+        ...(comments.length ? ["SocialCrawl public comments"] : []),
+        ...(replies.length ? ["SocialCrawl public replies"] : []),
+      ],
+      scan: { comments: comments.length, replies: replies.length, evidenceHashtags: [...tags] },
+      message: "Pemindaian fallback menggunakan SocialCrawl setelah scraper utama gagal.",
+    },
+  };
+}
+async function scanVideoWithFallback(source, scanVideo) {
+  try {
+    const response = await scanVideo(source.url);
+    if (response?.status && response?.result) return response;
+    throw new Error(response?.error || "Scraper utama tidak mengembalikan hasil.");
+  } catch (primaryError) {
+    try {
+      const fallback = await scanSocialCrawlFallback(source);
+      if (fallback?.status && fallback?.result) return fallback;
+    } catch (fallbackError) {
+      const primary = primaryError instanceof Error ? primaryError.message : String(primaryError);
+      const secondary = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+      throw new Error(primary + " · SocialCrawl fallback: " + secondary);
+    }
+    throw primaryError;
+  }
+}
+
 async function searchSocialCrawlCandidates(song, platforms) {
   const apiKey = process.env.SOCIALCRAWL_API_KEY;
   const selected = [...new Set((platforms || []).filter((platform) => SOCIALCRAWL_PLATFORM_MAP[platform]))];
@@ -662,7 +770,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   }
   const selectedScanCandidates = scanCandidates.slice(0, 16);
   const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
-    const response = await scanVideo(source.url);
+    const response = await scanVideoWithFallback(source, scanVideo);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
     return { source, result: response.result };
   });
@@ -742,4 +850,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, normalizeSocialCrawlItems, searchSocialCrawlCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, normalizeSocialCrawlItems, searchSocialCrawlCandidates, scanSocialCrawlFallback, discoverPlatformCandidates, classifyLink, searchSongPresets };
