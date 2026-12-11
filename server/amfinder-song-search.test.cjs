@@ -196,3 +196,20 @@ test("parses Google redirect URLs into verified platform links", () => {
   assert.equal(results.length, 1);
   assert.equal(results[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
 });
+
+
+test("parses search anchors regardless of class and href attribute order", () => {
+  const html = '<a href="https://www.tiktok.com/@editor/video/1234567890123" class="result__a">TikTok preset</a>' +
+    '<a class="result__a" href="https://www.tiktok.com/@editor/video/2234567890123">Second TikTok result</a>';
+  const results = parseSearchHtml(html, "tiktok", "duckduckgo");
+  assert.equal(results.length, 2);
+  assert.match(results[0].url, /1234567890123/);
+});
+
+test("Yahoo-style indexed result links are parsed and unrelated hosts are ignored", () => {
+  const html = '<a href="https://www.instagram.com/reel/ABC123/">Instagram preset reel</a>' +
+    '<a href="https://example.com/not-a-result">Unrelated</a>';
+  const results = parseSearchHtml(html, "instagram", "yahoo");
+  assert.equal(results.length, 1);
+  assert.equal(results[0].platformId, "instagram");
+});
