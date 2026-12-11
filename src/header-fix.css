@@ -1,0 +1,11 @@
+.ss-brand { flex-shrink: 0; }
+
+@media (max-width: 520px) {
+  /* Logout is still available inside the menu panel. */
+  .ss-topbar__actions > button.ss-topbar__action { display: none; }
+}
+
+@media (max-width: 400px) {
+  /* Search is already in the bottom navigation. */
+  .ss-command-trigger { display: none; }
+}
