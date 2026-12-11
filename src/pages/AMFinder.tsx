@@ -149,99 +149,6 @@ function formatCompactNumber(num?: number): string {
   return new Intl.NumberFormat('id-ID', { notation: 'compact' }).format(num);
 }
 
-/**
- * Emblem Kustom AM Finder:
- * Lensa Kaca Pembesar Berefraksi dengan Logo Gelombang Alight Motion di Dalamnya
- */
-function AmFinderLensEmblem({ active = false }: { active?: boolean }) {
-  return (
-    <div className="relative flex h-14 w-14 items-center justify-center">
-      <div
-        className={`absolute inset-0 rounded-[26px] bg-gradient-to-br from-[#39ff78]/30 via-[#0b8a39]/15 to-transparent blur-xl transition-opacity duration-700 ${
-          active ? 'opacity-100 scale-110' : 'opacity-65'
-        }`}
-      />
-      <div className="relative flex h-[54px] w-[54px] items-center justify-center rounded-[24px] border border-[#8effb2]/35 bg-[linear-gradient(135deg,rgba(46,245,109,0.20),rgba(6,38,18,0.65))] shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_1px_rgba(20,235,95,0.2),0_18px_45px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
-        <svg
-          viewBox="0 0 64 64"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-9 w-9"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="amLensRim" x1="10" y1="8" x2="46" y2="46" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#d8ffe3" />
-              <stop offset="50%" stopColor="#43f980" />
-              <stop offset="100%" stopColor="#058c38" />
-            </linearGradient>
-            <linearGradient id="amWaveGrad" x1="16" y1="18" x2="40" y2="38" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="45%" stopColor="#7bffa4" />
-              <stop offset="100%" stopColor="#14d459" />
-            </linearGradient>
-            <radialGradient id="amLensGlass" cx="27" cy="27" r="18" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#3dff81" stopOpacity="0.24" />
-              <stop offset="70%" stopColor="#093819" stopOpacity="0.55" />
-              <stop offset="100%" stopColor="#04170a" stopOpacity="0.85" />
-            </radialGradient>
-          </defs>
-
-          {/* Gagang Kaca Pembesar */}
-          <path
-            d="M41.5 41.5L55 55"
-            stroke="url(#amLensRim)"
-            strokeWidth="5.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M43 43L53.5 53.5"
-            stroke="#062912"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-
-          {/* Lingkaran Lensa Kaca Pembesar */}
-          <circle
-            cx="27.5"
-            cy="27.5"
-            r="18.5"
-            fill="url(#amLensGlass)"
-            stroke="url(#amLensRim)"
-            strokeWidth="3"
-          />
-
-          {/* Kilau Refraksi Lensa Atas */}
-          <path
-            d="M16.5 18.5C19.2 15.2 23.1 13.3 27.5 13.3"
-            stroke="#ffffff"
-            strokeOpacity="0.55"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-
-          {/* Emblem Gelombang / Keyframe Alight Motion di Dalam Lensa */}
-          <path
-            d="M17.5 31.5C19.8 25.2 22.8 19.5 26.2 19.5C29.6 19.5 28.4 34.5 31.8 34.5C34.5 34.5 36.8 28.5 38.2 24.5"
-            stroke="url(#amWaveGrad)"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M21.5 35.5C24.2 31.5 26.8 27.8 29.8 27.8C32.4 27.8 33.5 35.8 36.5 33.2"
-            stroke="#59ff8f"
-            strokeOpacity="0.65"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle cx="38.2" cy="24.5" r="2.2" fill="#e6ffed" />
-        </svg>
-      </div>
-    </div>
-  );
-}
-
 export default function AMFinder() {
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -385,7 +292,7 @@ export default function AMFinder() {
             <div className={mode === 'link' ? 'block p-4 sm:p-5' : 'hidden'}>
           <section className="grid gap-4">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151b18]">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Source inspector</p><h2 className="mt-1 text-base font-semibold text-white">Masukkan tautan sumber</h2></div><AmFinderLensEmblem active={loading}/></div>
+              <div className="border-b border-white/10 px-4 py-4 sm:px-5"><p className="text-xs font-semibold text-white">Analisis tautan</p><p className="mt-1 text-[11px] text-zinc-500">Tempel link video atau postingan untuk memeriksa deskripsi, komentar, dan balasan publik.</p></div>
               <form onSubmit={handleSearch} className="p-5 sm:p-6"><label htmlFor="amfinder-url" className="mb-2 block text-xs font-medium text-zinc-300">URL post, video, atau tautan preset</label><div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Link2 size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="amfinder-url" type="url" value={url} onChange={(event)=>setUrl(event.target.value)} placeholder="Tempel tautan TikTok, YouTube, Instagram, Facebook, X, atau lainnya..." autoComplete="url" className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0d1111] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div><button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-5 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] disabled:cursor-not-allowed disabled:opacity-60">{loading?<LoaderCircle size={17} className="animate-spin"/>:<Sparkles size={17}/>} {loading?'Memindai...':'Analisis sumber'} {!loading&&<ArrowUpRight size={16}/>}</button></div><div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-zinc-500"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Deskripsi video</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Komentar & balasan</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Shortlink publik</span></div></form>
             </div>
 
