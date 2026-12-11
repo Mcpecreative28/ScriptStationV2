@@ -19,8 +19,8 @@ const PLATFORM_LABELS = {
   snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
 };
 const PLATFORM_CAPABILITIES = {
-  tiktok: { search: "direct + web index", scan: "metadata + komentar publik (best effort)", level: "deep" },
-  youtube: { search: "direct + web index", scan: "metadata + komentar publik", level: "deep" },
+  tiktok: { search: "TikTok public search + TikWM fallback", scan: "oEmbed/TikWM metadata + komentar publik (best effort)", level: "deep" },
+  youtube: { search: "YouTube InnerTube + public web fallback", scan: "player metadata + komentar/balasan publik", level: "deep" },
   instagram: { search: "web index", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
   facebook: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
   x: { search: "web index", scan: "public post metadata provider; replies unavailable", level: "partial" },
@@ -320,32 +320,39 @@ async function fetchSearchHtml(url, platform, engine) {
   return parseSearchHtml(html, platform, engine);
 }
 
+function parseJinaSearchText(text, platform, engine) {
+  const output = [], seen = new Set();
+  const source = String(text || "");
+  const markdownLinks = [...source.matchAll(/\[([^\]]{3,240})\]\((https?:\/\/[^\s)]+)\)/g)];
+  const plainUrls = [...source.matchAll(/https?:\/\/[^\s<>\])}]+/g)].map((match) => [match[0], match[0]]);
+  for (const entry of [...markdownLinks.map((match) => [match[2], match[1]]), ...plainUrls]) {
+    const url = String(entry[0] || "").replace(/[),.;]+$/g, "");
+    const title = String(entry[1] || url).replace(/\s+/g, " ").trim();
+    try { if (new URL(url).hostname === "r.jina.ai") continue; } catch { continue; }
+    if (!isPlatformUrl(url, platform) || seen.has(url)) continue;
+    if (!title || /^(cached|translate|more results|web results)$/i.test(title)) continue;
+    seen.add(url);
+    output.push({ title: title.slice(0, 240), url, description: "", platform: PLATFORM_LABELS[platform], platformId: platform, discoverySource: engine + " via Jina Reader" });
+    if (output.length >= 25) break;
+  }
+  return output;
+}
+async function fetchJinaSearch(query, platform, engine) {
+  const target = engine === "Google" ? "https://www.google.com/search?gbv=1&num=20&q=" + encodeURIComponent(query) : "https://www.bing.com/search?count=20&q=" + encodeURIComponent(query);
+  const response = await fetch("https://r.jina.ai/" + target, {
+    headers: { Accept: "text/plain", "X-Return-Format": "markdown", "User-Agent": "ScriptStation-AMFinder/3.0" },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error(engine + " via Jina HTTP " + response.status);
+  const body = await response.text();
+  if (!body.trim() || /\b(captcha|unusual traffic|access denied|verify you are human)\b/i.test(body.slice(0, 3000))) throw new Error(engine + " via Jina returned a blocked/empty page");
+  return parseJinaSearchText(body, platform, engine);
+}
 async function searchBingCandidates(song, platform) {
-  const baseQueries = buildPlatformQueries(song, platform);
   const discoveryQueries = buildDiscoveryQueries(song, platform);
-  const query = discoveryQueries[0] || baseQueries[0];
-  const indexedQueries = [...new Set([discoveryQueries[1], baseQueries[1]])].filter(Boolean).slice(0, 2);
-  const tasks = [
-    ...indexedQueries.map(async (item) => {
-      const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(item);
-      const response = await fetch(url, {
-        headers: {
-          ...BROWSER_HEADERS,
-          "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.3; +https://github.com/Mcpecreative28/ScriptStationV2)",
-          Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
-          Referer: "https://www.bing.com/",
-        },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
-      return parseBingRss(await response.text(), platform);
-    }),
-    fetchSearchHtml("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), platform, "duckduckgo"),
-    fetchSearchHtml("https://www.google.com/search?gbv=1&num=20&q=" + encodeURIComponent(query), platform, "google"),
-    fetchSearchHtml("https://search.yahoo.com/search?p=" + encodeURIComponent(query), platform, "yahoo"),
-    fetchSearchHtml("https://www.google.com/search?tbm=vid&num=20&q=" + encodeURIComponent(query), platform, "google video"),
-  ];
-  const results = await Promise.allSettled(tasks);
+  const query = discoveryQueries[0] || buildPlatformQueries(song, platform)[0];
+  const alternate = discoveryQueries[2] || discoveryQueries[1] || query;
+  const results = await Promise.allSettled([fetchJinaSearch(query, platform, "Google"), fetchJinaSearch(alternate, platform, "Bing")]);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
   const errors = results.filter((entry) => entry.status === "rejected").map((entry) => entry.reason?.message || "Search provider failed");
   if (!found.length && errors.length === results.length) throw new Error(errors.join("; "));
@@ -353,202 +360,42 @@ async function searchBingCandidates(song, platform) {
   return found;
 }
 
-const SOCIALCRAWL_PLATFORM_MAP = {
-  tiktok: "tiktok", instagram: "instagram", youtube: "youtube",
-  facebook: "facebook", threads: "threads", x: "twitter",
-};
-function normalizeSocialCrawlItems(items) {
-  const output = [];
-  for (const row of Array.isArray(items) ? items : []) {
-    const sourcePlatform = String(row?.platform || "").toLowerCase();
-    const platformId = sourcePlatform === "twitter" ? "x" : sourcePlatform;
-    if (!Object.prototype.hasOwnProperty.call(SOCIALCRAWL_PLATFORM_MAP, platformId)) continue;
-    const post = row?.post && typeof row.post === "object" ? row.post : row;
-    const content = post?.content && typeof post.content === "object" ? post.content : {};
-    const author = post?.author && typeof post.author === "object" ? post.author : {};
-    const url = post?.url || post?.permalink || post?.share_url || post?.web_url || "";
-    if (typeof url !== "string" || !/^https:\/\//i.test(url) || !isPlatformUrl(url, platformId)) continue;
-    const title = String(content.text || content.caption || post?.title || post?.text || post?.description || "").trim();
-    const thumbnail = content.thumbnail_url || content.cover_url || content.thumbnail || post?.thumbnail_url || post?.cover || "";
-    output.push({
-      title: title.slice(0, 240) || "Video publik",
-      description: String(content.text || content.caption || post?.description || "").slice(0, 1200),
-      url,
-      platform: PLATFORM_LABELS[platformId],
-      platformId,
-      author: author.username ? "@" + author.username : author.name || "",
-      cover: typeof thumbnail === "string" ? thumbnail : "",
-      discoverySource: "SocialCrawl native platform search",
-    });
-  }
-  return [...new Map(output.map((item) => [item.url, item])).values()];
-}
-async function socialCrawlGet(path, params) {
-  const apiKey = process.env.SOCIALCRAWL_API_KEY;
-  if (!apiKey) throw new Error("SOCIALCRAWL_API_KEY belum dikonfigurasi.");
-  const url = new URL("https://www.socialcrawl.dev/v1/" + path);
-  for (const [key, value] of Object.entries(params || {})) if (value != null && value !== "") url.searchParams.set(key, String(value));
-  const response = await fetch(url, {
-    headers: { "x-api-key": apiKey, Accept: "application/json" },
-    signal: AbortSignal.timeout(12000),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success !== true) {
-    const message = payload?.error?.message || payload?.message || ("SocialCrawl HTTP " + response.status);
-    throw new Error(String(message).slice(0, 220));
-  }
-  return payload;
-}
-function collectSocialCrawlCommentText(items) {
-  const comments = [], replies = [];
-  const visit = (item, nested = false) => {
-    if (!item || typeof item !== "object") return;
-    const content = item.content && typeof item.content === "object" ? item.content : {};
-    const value = String(content.text || item.text || item.message || item.body || "").trim();
-    if (value) (nested ? replies : comments).push(value);
-    const children = item.replies || item.children || item.comments || [];
-    if (Array.isArray(children)) for (const child of children) visit(child, true);
-  };
-  for (const item of Array.isArray(items) ? items : []) visit(item, false);
-  return { comments, replies };
-}
-async function scanSocialCrawlFallback(source) {
-  const platform = source.platformId;
-  if (!process.env.SOCIALCRAWL_API_KEY || !["tiktok", "youtube"].includes(platform)) return null;
-  const path = platform === "tiktok" ? "tiktok/post" : "youtube/video";
-  const commentPath = platform === "tiktok" ? "tiktok/post/comments" : "youtube/video/comments";
-  const [detailPayload, commentPayload] = await Promise.all([
-    socialCrawlGet(path, { url: source.url }),
-    socialCrawlGet(commentPath, { url: source.url, max_items: 50 }),
-  ]);
-  const post = detailPayload?.data?.post || detailPayload?.data?.video || detailPayload?.data || {};
-  const content = post.content || {};
-  const author = post.author || {};
-  const commentsData = commentPayload?.data?.items || commentPayload?.data?.comments || [];
-  const { comments, replies } = collectSocialCrawlCommentText(commentsData);
-  const description = String(content.text || content.caption || post.description || post.title || "");
-  const allText = [description, ...comments, ...replies];
-  const tags = new Set();
-  for (const text of allText) {
-    for (const tag of text.match(/#[a-z0-9_]+/gi) || []) {
-      if (PRESET_HASHTAGS.includes(tag.toLowerCase())) tags.add(tag.toLowerCase());
-    }
-  }
-  const presetLinks = [], otherLinks = [];
-  for (const url of [...new Set(allText.flatMap(extractLinks))]) {
-    if (isPresetUrl(url)) presetLinks.push({
-      url,
-      type: /alight\.link|alightcreative|alightmotion/i.test(url) ? "5mb" : "xml",
-      title: "Preset Alight Motion",
-    });
-    else otherLinks.push({ url, label: classifyLink(url) });
-  }
-  const title = String(content.text || post.title || source.title || "Video publik");
-  const thumbnail = content.thumbnail_url || content.cover_url || source.cover || "";
-  return {
-    status: true,
-    result: {
-      found: presetLinks.length > 0 || tags.size > 0,
-      totalPresets: presetLinks.length,
-      platform,
-      author: author.username ? "@" + author.username : author.name || source.author || "",
-      videoUrl: post.url || source.url,
-      video: {
-        title: title.slice(0, 240),
-        description: description.slice(0, 4000),
-        cover: typeof thumbnail === "string" ? thumbnail : "",
-        duration: Number(content.duration_seconds || post.duration_seconds || 0),
-        stats: post.engagement || {},
-      },
-      presetHashtags: [...tags],
-      presetLinks,
-      otherLinks,
-      evidenceSources: [
-        ...(description ? [platform === "tiktok" ? "SocialCrawl TikTok caption" : "SocialCrawl YouTube description"] : []),
-        ...(comments.length ? ["SocialCrawl public comments"] : []),
-        ...(replies.length ? ["SocialCrawl public replies"] : []),
-      ],
-      scan: { comments: comments.length, replies: replies.length, evidenceHashtags: [...tags] },
-      message: "Pemindaian fallback menggunakan SocialCrawl setelah scraper utama gagal.",
-    },
-  };
-}
-async function scanVideoWithFallback(source, scanVideo) {
+async function searchRemoteScraperCandidates(song, platform) {
+  const base = String(process.env.AMFINDER_SCRAPER_URL || "").trim().replace(/\/+$/, "");
+  if (!base) return { items: [], error: "" };
+  const token = process.env.AMFINDER_SCRAPER_TOKEN || "";
   try {
-    const response = await scanVideo(source.url);
-    if (response?.status && response?.result) return response;
-    throw new Error(response?.error || "Scraper utama tidak mengembalikan hasil.");
-  } catch (primaryError) {
-    try {
-      const fallback = await scanSocialCrawlFallback(source);
-      if (fallback?.status && fallback?.result) return fallback;
-    } catch (fallbackError) {
-      const primary = primaryError instanceof Error ? primaryError.message : String(primaryError);
-      const secondary = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-      throw new Error(primary + " · SocialCrawl fallback: " + secondary);
-    }
-    throw primaryError;
+    const response = await fetch(base + "/v1/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+      body: JSON.stringify({ song, platforms: [platform] }),
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!response.ok) throw new Error("Self-hosted scraper HTTP " + response.status);
+    const payload = await response.json();
+    const rows = Array.isArray(payload?.items) ? payload.items : Array.isArray(payload?.byPlatform?.[platform]) ? payload.byPlatform[platform] : [];
+    return { items: rows.filter((row) => row && isPlatformUrl(row.url, platform)), error: "" };
+  } catch (error) {
+    return { items: [], error: error instanceof Error ? error.message : String(error) };
   }
 }
-
-async function searchSocialCrawlCandidates(song, platforms) {
-  const apiKey = process.env.SOCIALCRAWL_API_KEY;
-  const selected = [...new Set((platforms || []).filter((platform) => SOCIALCRAWL_PLATFORM_MAP[platform]))];
-  if (!apiKey || !selected.length) return { byPlatform: new Map(), errors: new Map(), enabled: Boolean(apiKey) };
-  const remotePlatforms = selected.map((platform) => SOCIALCRAWL_PLATFORM_MAP[platform]);
-  const params = new URLSearchParams({ query: String(song).trim(), platforms: remotePlatforms.join(",") });
-  if (selected.includes("tiktok")) params.set("tiktok.region", "ID");
-  if (selected.includes("youtube")) params.set("youtube.region", "ID");
-  const response = await fetch("https://www.socialcrawl.dev/v1/search/multi?" + params.toString(), {
-    headers: { "x-api-key": apiKey, Accept: "application/json" },
-    signal: AbortSignal.timeout(25000),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success !== true) {
-    const message = payload?.error?.message || payload?.message || ("SocialCrawl HTTP " + response.status);
-    throw new Error(String(message).slice(0, 240));
-  }
-  const byPlatform = new Map(selected.map((platform) => [platform, []]));
-  const normalized = normalizeSocialCrawlItems(payload?.data?.items);
-  for (const candidate of normalized) byPlatform.get(candidate.platformId)?.push(candidate);
-  const errors = new Map();
-  for (const platform of selected) {
-    const sourceKey = SOCIALCRAWL_PLATFORM_MAP[platform];
-    const status = payload?.data?.sources?.[sourceKey];
-    if (status?.status === "failed") errors.set(platform, "SocialCrawl: " + (status.error || "platform search failed"));
-  }
-  return { byPlatform, errors, enabled: true, creditsUsed: Number(payload?.credits_used || 0), creditsRemaining: Number(payload?.credits_remaining ?? NaN) };
-}
-
-async function discoverPlatformCandidates(song, platform, socialCandidates = [], socialError = "") {
+async function discoverPlatformCandidates(song, platform) {
   const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
   const queries = buildDiscoveryQueries(song, platform).slice(0, 4);
-  const directSearch = platform === "youtube" ? searchYouTubeVideos
-    : platform === "tiktok" ? searchTikTokVideos
-    : platform === "bluesky" ? searchBlueskyPosts
-    : null;
-  const useSocialCrawl = socialCandidates.length > 0;
-  const directSearches = !useSocialCrawl && directEnabled && directSearch ? queries.map((query) => directSearch(query)) : [];
-  const [direct, indexed] = await Promise.all([
-    Promise.allSettled(directSearches),
-    useSocialCrawl
-      ? Promise.resolve({ status: "fulfilled", value: [] })
-      : searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+  const directSearch = platform === "youtube" ? searchYouTubeVideos : platform === "tiktok" ? searchTikTokVideos : platform === "bluesky" ? searchBlueskyPosts : null;
+  const [direct, indexed, remote] = await Promise.all([
+    Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(query)) : []),
+    searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+    searchRemoteScraperCandidates(song, platform),
   ]);
-  const results = [
-    ...socialCandidates,
-    ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
-    ...(indexed.status === "fulfilled" ? indexed.value : []),
-  ];
+  const results = [...remote.items, ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []), ...(indexed.status === "fulfilled" ? indexed.value : [])];
   const providerErrors = [...new Set([
-    ...(socialError ? [socialError] : []),
-    ...direct.filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Direct search gagal"),
-    ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index gagal"] : []),
+    ...(remote.error ? [remote.error] : []),
+    ...direct.filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Direct search failed"),
+    ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index failed"] : []),
     ...(indexed.status === "fulfilled" ? (indexed.value.providerErrors || []) : []),
   ])];
-  if (!results.length && providerErrors.length === direct.length + 1) {
-    throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
-  }
+  if (!results.length && providerErrors.length >= direct.length + 1) throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
   const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
   const ranked = rankCandidates(unique, song, platform).slice(0, 30);
   ranked.providerErrors = providerErrors;
@@ -702,20 +549,9 @@ async function searchSongPresets(song, platforms, scanVideo) {
     .filter((platform) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, platform)))];
   if (!selected.length) throw new Error("Pilih setidaknya satu platform.");
   const { tags } = buildSongHashtags(song);
-  let socialSearch = { byPlatform: new Map(), errors: new Map(), enabled: false };
-  let socialSearchError = "";
-  try {
-    socialSearch = await searchSocialCrawlCandidates(song, selected);
-  } catch (error) {
-    socialSearchError = "SocialCrawl: " + (error instanceof Error ? error.message : String(error));
-  }
   const settled = await mapConcurrent(selected, 4, async (platform) => {
     try {
-      return { platform, status: "fulfilled", value: await discoverPlatformCandidates(
-        song, platform,
-        socialSearch.byPlatform.get(platform) || [],
-        socialSearch.errors.get(platform) || socialSearchError,
-      ) };
+      return { platform, status: "fulfilled", value: await discoverPlatformCandidates(song, platform) };
     } catch (reason) {
       return { platform, status: "rejected", reason };
     }
@@ -827,14 +663,13 @@ async function searchSongPresets(song, platforms, scanVideo) {
     platformCapabilities: selected.map((platform) => {
       const platformSources = sources.filter((source) => source.platformId === platform);
       const hasCandidate = platformSources.length > 0;
-      const usesSocialCrawl = platformSources.some((source) => source.discoverySource === "SocialCrawl native platform search");
       const wasScanned = selectedScanCandidates.some((source) => source.platformId === platform);
       const scanFailed = scanFailures.some((failure) => failure.platform === PLATFORM_LABELS[platform]);
       return {
         id: platform,
         label: PLATFORM_LABELS[platform],
         ...PLATFORM_CAPABILITIES[platform],
-        search: (usesSocialCrawl ? "SocialCrawl native search" : PLATFORM_CAPABILITIES[platform].search) + (providerDiagnostics.has(platform) ? " · provider gagal: " + [...new Set(providerDiagnostics.get(platform))].join("; ").slice(0, 180) : ""),
+        search: PLATFORM_CAPABILITIES[platform].search + (providerDiagnostics.has(platform) ? " · provider gagal: " + [...new Set(providerDiagnostics.get(platform))].join("; ").slice(0, 180) : ""),
         searchStatus: failed.includes(platform) || (!hasCandidate && providerDiagnostics.has(platform)) ? "unavailable" : hasCandidate ? "results" : "no-results",
         scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
       };
@@ -843,7 +678,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
     channelLinks, otherLinks: [...linkMap.values()].filter((link) => link.label !== "WhatsApp"),
     warnings: [
       ...warnings,
-      ...(!process.env.SOCIALCRAWL_API_KEY ? ["Provider pencarian native belum diaktifkan. Tambahkan SOCIALCRAWL_API_KEY di Vercel agar TikTok, Instagram, YouTube, Facebook, Threads, dan X memakai mesin pencarian platform khusus."] : []),
+      ...(!process.env.AMFINDER_SCRAPER_URL ? ["Scraper mandiri opsional belum dipasang; pencarian berjalan melalui scraper langsung dan indeks publik gratis."] : []),
       "Hasil hanya mencakup konten publik yang berhasil diakses. Bio, komentar, dan balasan yang dibatasi platform tidak dijamin tersedia.",
     ],
     counts: {
@@ -854,4 +689,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, normalizeSocialCrawlItems, searchSocialCrawlCandidates, scanSocialCrawlFallback, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
