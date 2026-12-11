@@ -541,7 +541,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
   const scanPriority = ["tiktok", "youtube", "bluesky", "instagram", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
-  const scanQuota = { tiktok: 4, youtube: 4, bluesky: 2, instagram: 2, mastodon: 1, x: 1, facebook: 1, threads: 1, kwai: 1, snapchat: 1, twitch: 1, vimeo: 1 };
+  const scanQuota = { tiktok: 4, youtube: 4, bluesky: 1, instagram: 1, mastodon: 1, x: 1, facebook: 1, threads: 1, kwai: 1, snapchat: 1, twitch: 1, vimeo: 1 };
   const candidatesByPlatform = new Map(scanPriority.map((platform) => [
     platform,
     eligibleSources.filter((source) => source.platformId === platform),
@@ -556,17 +556,17 @@ async function searchSongPresets(song, platforms, scanVideo) {
       }
     }
   }
-  for (let rank = 0; scanCandidates.length < 20 && rank < 30; rank++) {
+  for (let rank = 0; scanCandidates.length < 16 && rank < 30; rank++) {
     for (const platform of scanPriority) {
       const candidate = candidatesByPlatform.get(platform)?.[rank];
       if (candidate && !selectedUrls.has(candidate.url)) {
         selectedUrls.add(candidate.url);
         scanCandidates.push(candidate);
       }
-      if (scanCandidates.length >= 20) break;
+      if (scanCandidates.length >= 16) break;
     }
   }
-  const selectedScanCandidates = scanCandidates.slice(0, 20);
+  const selectedScanCandidates = scanCandidates.slice(0, 16);
   const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
