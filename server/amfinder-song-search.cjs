@@ -717,14 +717,16 @@ async function searchSongPresets(song, platforms, scanVideo) {
   return {
     song: String(song).trim(), hashtags: tags, queried: selected.map((platform) => PLATFORM_LABELS[platform]),
     platformCapabilities: selected.map((platform) => {
-      const hasCandidate = sources.some((source) => source.platformId === platform);
+      const platformSources = sources.filter((source) => source.platformId === platform);
+      const hasCandidate = platformSources.length > 0;
+      const usesSocialCrawl = platformSources.some((source) => source.discoverySource === "SocialCrawl native platform search");
       const wasScanned = selectedScanCandidates.some((source) => source.platformId === platform);
       const scanFailed = scanFailures.some((failure) => failure.platform === PLATFORM_LABELS[platform]);
       return {
         id: platform,
         label: PLATFORM_LABELS[platform],
         ...PLATFORM_CAPABILITIES[platform],
-        search: PLATFORM_CAPABILITIES[platform].search + (providerDiagnostics.has(platform) ? " · provider gagal: " + [...new Set(providerDiagnostics.get(platform))].join("; ").slice(0, 180) : ""),
+        search: (usesSocialCrawl ? "SocialCrawl native search" : PLATFORM_CAPABILITIES[platform].search) + (providerDiagnostics.has(platform) ? " · provider gagal: " + [...new Set(providerDiagnostics.get(platform))].join("; ").slice(0, 180) : ""),
         searchStatus: failed.includes(platform) || (!hasCandidate && providerDiagnostics.has(platform)) ? "unavailable" : hasCandidate ? "results" : "no-results",
         scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
       };
