@@ -91,12 +91,15 @@ function buildDiscoveryQueries(song, platform) {
   const phrase = clean.replace(/["\\]/g, " ").trim();
   const partial = words.join(" ");
   const suffixes = platform === "youtube"
-    ? ["alight motion preset", "alight motion edit", "AM preset XML", "preset lyrics edit"]
-    : ["alight motion preset", "preset AM", "XML preset", "edit preset"];
-  return [...new Set([
+    ? ["alight motion preset", "alight motion edit", "AM preset XML", "preset lyrics edit", "Alight Motion tutorial"]
+    : ["alight motion preset", "preset AM", "XML preset", "edit preset", "Alight Motion template"];
+  const variants = [
     ...suffixes.map((suffix) => phrase + " " + suffix),
     partial + " alight motion preset",
-  ])].filter((value) => value.length >= 3).slice(0, 5);
+    phrase + " edit preset",
+    phrase + " preset",
+  ];
+  return [...new Set(variants)].filter((value) => value.length >= 3).slice(0, 6);
 }
 
 function scoreCandidateRelevance(candidate, song, platform) {
@@ -249,34 +252,81 @@ async function searchBlueskyPosts(query) {
   }).filter((item) => item.url);
 }
 
+function decodeSearchHtml(value) {
+  return String(value || "")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+function parseSearchHtml(html, platform, engine) {
+  const output = [], seen = new Set();
+  const patterns = engine === "duckduckgo"
+    ? /<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
+    : /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const match of String(html || "").matchAll(patterns)) {
+    let href = decodeSearchHtml(match[1]);
+    try {
+      const parsed = new URL(href, engine === "duckduckgo" ? "https://duckduckgo.com" : "https://www.google.com");
+      if (engine === "duckduckgo" && parsed.searchParams.has("uddg")) href = parsed.searchParams.get("uddg") || "";
+      else if (engine === "google" && parsed.pathname === "/url") href = parsed.searchParams.get("q") || parsed.searchParams.get("url") || "";
+    } catch {}
+    if (!href || !isPlatformUrl(href, platform) || seen.has(href)) continue;
+    const title = decodeSearchHtml(match[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (!title || title.length < 3) continue;
+    seen.add(href);
+    output.push({ title: title.slice(0, 240), url: href, description: "", platform: PLATFORM_LABELS[platform], platformId: platform, discoverySource: engine + " public web index" });
+    if (output.length >= 20) break;
+  }
+  return output;
+}
+async function fetchSearchHtml(url, platform, engine) {
+  const response = await fetch(url, {
+    headers: {
+      ...BROWSER_HEADERS,
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      Referer: engine === "duckduckgo" ? "https://duckduckgo.com/" : "https://www.google.com/",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(engine + " search HTTP " + response.status);
+  return parseSearchHtml(await response.text(), platform, engine);
+}
 async function searchBingCandidates(song, platform) {
   const baseQueries = buildPlatformQueries(song, platform);
   const discoveryQueries = buildDiscoveryQueries(song, platform);
-  const queries = [...new Set([discoveryQueries[0], baseQueries[1]])].filter(Boolean).slice(0, 2);
-  const results = await Promise.allSettled(queries.map(async (query) => {
-    const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
-    const response = await fetch(url, {
-      headers: {
-        ...BROWSER_HEADERS,
-        "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.2; +https://github.com/Mcpecreative28/ScriptStationV2)",
-        Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
-        Referer: "https://www.bing.com/",
-      },
-      signal: AbortSignal.timeout(5500),
-    });
-    if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
-    return parseBingRss(await response.text(), platform);
-  }));
+  const query = discoveryQueries[0] || baseQueries[0];
+  const indexedQueries = [...new Set([discoveryQueries[1], baseQueries[1]])].filter(Boolean).slice(0, 2);
+  const tasks = [
+    ...indexedQueries.map(async (item) => {
+      const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(item);
+      const response = await fetch(url, {
+        headers: {
+          ...BROWSER_HEADERS,
+          "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.3; +https://github.com/Mcpecreative28/ScriptStationV2)",
+          Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
+          Referer: "https://www.bing.com/",
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
+      return parseBingRss(await response.text(), platform);
+    }),
+    fetchSearchHtml("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), platform, "duckduckgo"),
+    fetchSearchHtml("https://www.google.com/search?gbv=1&num=20&q=" + encodeURIComponent(query), platform, "google"),
+  ];
+  const results = await Promise.allSettled(tasks);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
   if (!found.length && results.every((entry) => entry.status === "rejected")) {
-    throw new Error(results.map((entry) => entry.reason?.message || "Bing search failed").join("; "));
+    throw new Error(results.map((entry) => entry.status === "rejected" ? (entry.reason?.message || "Search provider failed") : "").filter(Boolean).join("; "));
   }
   return found;
 }
 
 async function discoverPlatformCandidates(song, platform) {
   const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
-  const queries = buildDiscoveryQueries(song, platform).slice(0, 2);
+  const queries = buildDiscoveryQueries(song, platform).slice(0, 4);
   const directSearch = platform === "youtube" ? searchYouTubeVideos
     : platform === "tiktok" ? searchTikTokVideos
     : platform === "bluesky" ? searchBlueskyPosts
@@ -296,7 +346,7 @@ async function discoverPlatformCandidates(song, platform) {
     throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
   }
   const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
-  return rankCandidates(unique, song, platform);
+  return rankCandidates(unique, song, platform).slice(0, 30);
 }
 
 function slugifySong(value) {
@@ -463,7 +513,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
   });
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()]
     .sort((a, b) => scoreCandidateRelevance(b, song, b.platformId) - scoreCandidateRelevance(a, song, a.platformId))
-    .slice(0, 40);
+    .slice(0, 72);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
@@ -481,7 +531,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
       if (candidate) scanCandidates.push(candidate);
     }
   }
-  const selectedScanCandidates = scanCandidates.slice(0, 10);
+  const selectedScanCandidates = scanCandidates.slice(0, 24);
   const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
