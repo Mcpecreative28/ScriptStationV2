@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, normalizeSocialCrawlItems } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -212,4 +212,20 @@ test("Yahoo-style indexed result links are parsed and unrelated hosts are ignore
   const results = parseSearchHtml(html, "instagram", "yahoo");
   assert.equal(results.length, 1);
   assert.equal(results[0].platformId, "instagram");
+});
+
+
+test("normalizes SocialCrawl native search rows into AM Finder candidates", () => {
+  const rows = normalizeSocialCrawlItems([
+    { platform: "tiktok", post: { url: "https://www.tiktok.com/@editor/video/1234567890123", content: { text: "Those Eyes #alightmotionpreset", thumbnail_url: "https://cdn.example/cover.jpg" }, author: { username: "editor" } } },
+    { platform: "youtube", post: { url: "https://www.youtube.com/watch?v=abcdefghijk", title: "Those Eyes preset", author: { name: "Creator" } } },
+    { platform: "twitter", post: { url: "https://x.com/editor/status/123456", content: { text: "Those Eyes" } } },
+    { platform: "instagram", post: { url: "https://example.com/not-instagram", content: { text: "Ignore me" } } },
+  ]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].platformId, "tiktok");
+  assert.equal(rows[0].author, "@editor");
+  assert.equal(rows[0].cover, "https://cdn.example/cover.jpg");
+  assert.equal(rows[1].platformId, "youtube");
+  assert.equal(rows[2].platformId, "x");
 });
