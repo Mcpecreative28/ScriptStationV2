@@ -8,6 +8,10 @@ const { findAmPresets } = require('../server/amfinder-preset-scraper.cjs') as {
 const { searchSongPresets } = require('../server/amfinder-song-search.cjs') as {
   searchSongPresets: (song: string, platforms: string[], scanVideo: typeof findAmPresets) => Promise<Record<string, any>>;
 };
+const { searchExtra, mergeExtra } = require('../server/amfinder-extra-providers.cjs') as {
+  searchExtra: (song: string, platforms?: string[]) => Promise<unknown[]>;
+  mergeExtra: (data: Record<string, any>, extra: unknown[]) => Record<string, any>;
+};
 export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -24,7 +28,9 @@ export default async function handler(req: any, res: any) {
     return res.status(400).json({ success: false, error: 'Nama lagu harus berisi 2–100 karakter.' });
   }
   try {
-    const data = await searchSongPresets(song, platforms, findAmPresets);
+    const extraSearch = searchExtra(song, platforms);
+    const main = await searchSongPresets(song, platforms, findAmPresets);
+    const data = mergeExtra(main, await extraSearch);
     return res.status(200).json({ success: true, data });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Pencarian lagu gagal diproses.';
