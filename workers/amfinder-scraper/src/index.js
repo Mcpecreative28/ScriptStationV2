@@ -164,10 +164,9 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "scriptstation-amfinder-scraper", engine: "free-public-scraper" }, 200, origin);
     if (url.pathname !== "/v1/search" || request.method !== "POST") return json({ success: false, error: "Not found" }, 404, origin);
-    if (env.AMFINDER_SCRAPER_TOKEN) {
-      const token = request.headers.get("Authorization") || "";
-      if (token !== "Bearer " + env.AMFINDER_SCRAPER_TOKEN) return json({ success: false, error: "Unauthorized" }, 401, origin);
-    }
+    if (!env.AMFINDER_SCRAPER_TOKEN) return json({ success: false, error: "Configure AMFINDER_SCRAPER_TOKEN before enabling this worker." }, 503, origin);
+    const token = request.headers.get("Authorization") || "";
+    if (token !== "Bearer " + env.AMFINDER_SCRAPER_TOKEN) return json({ success: false, error: "Unauthorized" }, 401, origin);
     try {
       const body = await request.json();
       const result = await handleSearch(body);
