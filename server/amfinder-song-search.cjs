@@ -540,18 +540,30 @@ async function searchSongPresets(song, platforms, scanVideo) {
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
-  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
-
+  const scanPriority = ["tiktok", "youtube", "bluesky", "instagram", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
+  const scanQuota = { tiktok: 4, youtube: 4, bluesky: 2, instagram: 2, mastodon: 2, x: 2, facebook: 2, threads: 2, kwai: 1, snapchat: 1, twitch: 1, vimeo: 1 };
   const candidatesByPlatform = new Map(scanPriority.map((platform) => [
     platform,
     eligibleSources.filter((source) => source.platformId === platform),
   ]));
   const scanCandidates = [];
-  const maxPerPlatform = Math.max(1, ...[...candidatesByPlatform.values()].map((items) => items.length));
-  for (let rank = 0; rank < maxPerPlatform; rank++) {
+  const selectedUrls = new Set();
+  for (const platform of scanPriority) {
+    for (const candidate of (candidatesByPlatform.get(platform) || []).slice(0, scanQuota[platform] || 1)) {
+      if (!selectedUrls.has(candidate.url)) {
+        selectedUrls.add(candidate.url);
+        scanCandidates.push(candidate);
+      }
+    }
+  }
+  for (let rank = 0; scanCandidates.length < 24 && rank < 30; rank++) {
     for (const platform of scanPriority) {
       const candidate = candidatesByPlatform.get(platform)?.[rank];
-      if (candidate) scanCandidates.push(candidate);
+      if (candidate && !selectedUrls.has(candidate.url)) {
+        selectedUrls.add(candidate.url);
+        scanCandidates.push(candidate);
+      }
+      if (scanCandidates.length >= 24) break;
     }
   }
   const selectedScanCandidates = scanCandidates.slice(0, 24);
