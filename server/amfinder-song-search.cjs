@@ -421,6 +421,12 @@ async function discoverPlatformCandidates(song, platform) {
   return ranked;
 }
 
+async function scanVideoWithFallback(source, scanVideo) {
+  const response = await scanVideo(source.url);
+  if (response?.status && response?.result) return response;
+  throw new Error(response?.error || "Scraper publik tidak mengembalikan metadata yang bisa dipindai.");
+}
+
 function slugifySong(value) {
   return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 48);
