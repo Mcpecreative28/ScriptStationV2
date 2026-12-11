@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, normalizeSocialCrawlItems } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -215,17 +215,39 @@ test("Yahoo-style indexed result links are parsed and unrelated hosts are ignore
 });
 
 
-test("normalizes SocialCrawl native search rows into AM Finder candidates", () => {
-  const rows = normalizeSocialCrawlItems([
-    { platform: "tiktok", post: { url: "https://www.tiktok.com/@editor/video/1234567890123", content: { text: "Those Eyes #alightmotionpreset", thumbnail_url: "https://cdn.example/cover.jpg" }, author: { username: "editor" } } },
-    { platform: "youtube", post: { url: "https://www.youtube.com/watch?v=abcdefghijk", title: "Those Eyes preset", author: { name: "Creator" } } },
-    { platform: "twitter", post: { url: "https://x.com/editor/status/123456", content: { text: "Those Eyes" } } },
-    { platform: "instagram", post: { url: "https://example.com/not-instagram", content: { text: "Ignore me" } } },
-  ]);
-  assert.equal(rows.length, 3);
+
+
+
+test("parses Jina Reader search links and keeps only the requested platform", () => {
+  const text = "# Search results\n[Preset edit on TikTok](https://www.tiktok.com/@editor/video/1234567890123)\n[Wrong site](https://example.com/not-video)";
+  const rows = parseJinaSearchText(text, "tiktok", "Google");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].platformId, "tiktok");
+  assert.match(rows[0].discoverySource, /Jina Reader/);
+});
+
+test("normalizes TikWM search results into TikTok candidates", () => {
+  const rows = collectTikWMVideos({ code: 0, data: { videos: [{
+    video_id: "7351234567890123456",
+    title: "Those Eyes Alight Motion preset",
+    share_url: "https://www.tiktok.com/@editor/video/7351234567890123456",
+    author: { unique_id: "editor" },
+    cover: "https://cdn.example/cover.jpg",
+  }] } }, "Those Eyes");
+  assert.equal(rows.length, 1);
   assert.equal(rows[0].platformId, "tiktok");
   assert.equal(rows[0].author, "@editor");
-  assert.equal(rows[0].cover, "https://cdn.example/cover.jpg");
-  assert.equal(rows[1].platformId, "youtube");
-  assert.equal(rows[2].platformId, "x");
+  assert.match(rows[0].title, /Alight Motion/);
+});
+
+test("parses modern YouTube lockup view model search results", () => {
+  const payload = { contents: [{ lockupViewModel: {
+    contentType: "LOCKUP_CONTENT_TYPE_VIDEO",
+    contentId: "abcdefghijk",
+    metadata: { lockupMetadataViewModel: { title: { content: "Memory Reboot preset" } } },
+  } }] };
+  const rows = collectInnertubeVideos(payload, "Memory Reboot");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
+  assert.match(rows[0].title, /Memory Reboot/);
 });
