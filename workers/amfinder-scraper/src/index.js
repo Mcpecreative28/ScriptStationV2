@@ -68,6 +68,7 @@ async function searchYouTube(query) {
       method: "POST",
       headers: { ...HEADERS, "Content-Type": "application/json", Origin: "https://www.youtube.com", Referer: "https://www.youtube.com/", "X-Youtube-Client-Name": entry.id, "X-Youtube-Client-Version": entry.version },
       body: JSON.stringify({ context: { client: entry.client }, query }),
+      signal: AbortSignal.timeout(7000),
     });
     if (!response.ok) throw new Error("YouTube InnerTube HTTP " + response.status);
     return collectYouTube(await response.json(), query);
@@ -120,12 +121,12 @@ function collectTikWM(payload, query) {
 async function searchTikTok(query) {
   const attempts = await Promise.allSettled([
     (async () => {
-      const response = await fetch("https://www.tiktok.com/search/video?q=" + encodeURIComponent(query), { headers: { ...HEADERS, Accept: "text/html,application/xhtml+xml,*/*;q=0.8", Referer: "https://www.tiktok.com/" }, redirect: "follow" });
+      const response = await fetch("https://www.tiktok.com/search/video?q=" + encodeURIComponent(query), { headers: { ...HEADERS, Accept: "text/html,application/xhtml+xml,*/*;q=0.8", Referer: "https://www.tiktok.com/" }, redirect: "follow", signal: AbortSignal.timeout(7000) });
       if (!response.ok) throw new Error("TikTok public search HTTP " + response.status);
       return collectTikTokHtml(await response.text(), query);
     })(),
     (async () => {
-      const response = await fetch("https://www.tikwm.com/api/feed/search?keywords=" + encodeURIComponent(query) + "&count=20", { headers: { ...HEADERS, Accept: "application/json", Referer: "https://www.tikwm.com/" } });
+      const response = await fetch("https://www.tikwm.com/api/feed/search?keywords=" + encodeURIComponent(query) + "&count=20", { headers: { ...HEADERS, Accept: "application/json", Referer: "https://www.tikwm.com/" }, signal: AbortSignal.timeout(7000) });
       if (!response.ok) throw new Error("TikWM HTTP " + response.status);
       const payload = await response.json();
       if (payload.code !== 0 && payload.code !== "0") throw new Error(payload.msg || "TikWM returned no results");
@@ -160,7 +161,7 @@ function json(data, status = 200, origin = "*") {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "*";
-    if (request.method === "OPTIONS") return json({}, 204, origin);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET,POST,OPTIONS", "Access-Control-Allow-Headers": "Content-Type,Authorization" } });
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "scriptstation-amfinder-scraper", engine: "free-public-scraper" }, 200, origin);
     if (url.pathname !== "/v1/search" || request.method !== "POST") return json({ success: false, error: "Not found" }, 404, origin);
