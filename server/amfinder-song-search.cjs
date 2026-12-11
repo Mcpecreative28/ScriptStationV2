@@ -380,6 +380,7 @@ async function searchBingCandidates(song, platform) {
 }
 
 async function searchRemoteScraperCandidates(song, platform) {
+  if (!["tiktok", "youtube"].includes(platform)) return { items: [], error: "" };
   const base = String(process.env.AMFINDER_SCRAPER_URL || "").trim().replace(/\/+$/, "");
   if (!base) return { items: [], error: "" };
   const token = process.env.AMFINDER_SCRAPER_TOKEN || "";
