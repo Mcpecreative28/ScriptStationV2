@@ -98,3 +98,31 @@ Before opening additional untrusted workflows, add or verify server-side rate li
 ## Main routes
 
 `/`, `/login`, `/scripts`, `/scripts/upload`, `/scripts/:id`, `/snippets`, `/baileys`, `/rooms`, `/marketplace`, `/dashboard`, `/admin`, `/search`, `/amfinder`, `/downloader`, `/anime`, `/aniwan`.
+
+
+## AM Finder — free scraper engine
+
+AM Finder no longer requires SocialCrawl or any paid search credits. Its built-in discovery uses:
+- YouTube public InnerTube search (WEB and Android clients), including newer lockup video cards.
+- TikTok public search-page hydration plus a best-effort TikWM public search fallback.
+- Google/Bing public-index discovery through Jina Reader for the other supported platforms.
+- Existing platform-specific public metadata/comment scanners for candidate verification.
+
+These sources are unofficial/public surfaces. They can rate-limit or change without notice; a provider failure is reported as unavailable rather than being presented as a genuine zero-result search. Public indexing is not guaranteed to find every post, and private/login-gated comments are not scraped.
+
+### Optional self-hosted scraper on Cloudflare Workers Free
+
+The repository includes `workers/amfinder-scraper`, a separate no-paid-credit discovery worker for TikTok and YouTube. It can be deployed on a Cloudflare Workers Free account and called by the Vercel API as an additional source.
+
+1. In Cloudflare, create a Worker named `scriptstation-amfinder-scraper`.
+2. Paste the contents of `workers/amfinder-scraper/src/index.js` into the Worker editor, or connect this repository and set the Worker root directory to `workers/amfinder-scraper`.
+3. Set the Worker secret `AMFINDER_SCRAPER_TOKEN` to a long random value. The Worker refuses requests until this secret exists.
+4. Deploy the Worker and open its `/health` URL. It should return `ok: true`.
+5. In Vercel Project Settings → Environment Variables, add:
+   - `AMFINDER_SCRAPER_URL`: the deployed Worker base URL (without a trailing slash).
+   - `AMFINDER_SCRAPER_TOKEN`: the exact same secret configured in Cloudflare.
+6. Redeploy Production only after reviewing and merging the corresponding GitHub PR.
+
+The Worker endpoint is `POST /v1/search` with JSON `{ "song": "Memory Reboot", "platforms": ["youtube", "tiktok"] }`. It returns normalized candidates and per-platform diagnostics. The Vercel API validates every returned URL against the requested platform allowlist before accepting it.
+
+No SocialCrawl request is made by the updated code. The old `SOCIALCRAWL_API_KEY` environment variable is not read; revoke the old key at the provider if you no longer intend to use that service.
