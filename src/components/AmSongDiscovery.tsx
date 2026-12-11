@@ -72,7 +72,7 @@ export default function AmSongDiscovery() {
   }
 
   const links = data ? [...data.channelLinks, ...data.otherLinks] : [];
-  return <section className="ss-am-discovery mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#111713]">
+  return <section className="ss-am-discovery overflow-hidden bg-transparent">
     <header className="relative overflow-hidden border-b border-white/10 px-4 py-4 sm:px-5 sm:py-5">
       <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#c6df75]/[.07] blur-3xl" />
       <div className="relative flex items-start justify-between gap-4">
@@ -99,7 +99,7 @@ export default function AmSongDiscovery() {
         <p className="mt-3 text-[10px] leading-5 text-zinc-600">TikTok, YouTube, dan Bluesky memakai pencarian langsung. Platform lain memanfaatkan indeks web publik. Kedalaman scan mengikuti data yang benar-benar dibuka platform; tidak ada bypass login, CAPTCHA, atau konten privat.</p>
       </div>
     </form>
-    {loading && <div aria-live="polite" className="border-t border-white/10 bg-[#c6df75]/[.045] px-5 py-4 sm:px-7"><div className="flex items-center gap-3"><LoaderCircle size={17} className="animate-spin text-[#c6df75]"/><div><p className="text-xs font-semibold text-white">Discovery sedang berjalan</p><p className="mt-1 text-[10px] text-zinc-500">Mengumpulkan kandidat, membaca metadata, lalu memvalidasi bukti preset.</p></div></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[.07]"><div className="h-full w-1/3 animate-pulse rounded-full bg-[#c6df75]"/></div></div>}
+    {loading && <div aria-live="polite" className="border-t border-white/10 bg-[#c6df75]/[.035] px-4 py-4 sm:px-5"><div className="flex items-center gap-3"><span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#c6df75]/10"><LoaderCircle size={18} className="animate-spin text-[#c6df75]"/><span className="absolute inset-0 animate-ping rounded-xl border border-[#c6df75]/20"/></span><div><p className="text-xs font-semibold text-white">Sedang mencari di platform terpilih</p><p className="mt-1 text-[10px] text-zinc-500">Mengumpulkan video, memeriksa metadata, lalu mencari bukti preset.</p></div></div><div className="mt-4 grid grid-cols-3 gap-2" aria-hidden="true">{[0,1,2].map((item)=><div key={item} className="h-14 animate-pulse rounded-lg border border-white/[.06] bg-white/[.025]"/>)}</div><div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[.07]"><div className="h-full w-1/3 animate-pulse rounded-full bg-[#c6df75]"/></div></div>}
     {error && !loading && <div role="alert" className="mx-4 mb-4 flex items-start gap-2 rounded-xl border border-amber-300/20 bg-amber-300/[.05] p-3.5 text-xs leading-5 text-amber-100/85 sm:mx-6"><CircleAlert size={15} className="mt-0.5 shrink-0"/>{error}</div>}
     {data && !loading && <div className="border-t border-white/10 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Discovery report</p><h3 className="mt-1 text-xl font-semibold tracking-tight text-white">{data.counts.videos} video cocok · {data.counts.presets} preset</h3><p className="mt-1 text-[11px] text-zinc-500">Kata kunci: “{data.song}” · {data.queried.join(', ')}</p></div><span className="rounded-lg border border-white/10 px-3 py-2 text-[10px] text-zinc-400">{data.counts.sources} kandidat ditemukan</span></div>
