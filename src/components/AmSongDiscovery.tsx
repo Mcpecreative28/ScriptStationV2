@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowUpRight, Check, CheckCircle2, CircleAlert, Clipboard, Disc3, ExternalLink, FileCode2, Film, LoaderCircle, MessageCircle, Music2, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Check, CheckCircle2, CircleAlert, Clipboard, ExternalLink, FileCode2, Film, LoaderCircle, MessageCircle, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 
 type Platform = 'tiktok' | 'youtube' | 'instagram' | 'facebook' | 'x' | 'threads' | 'bluesky' | 'mastodon' | 'snapchat' | 'kwai' | 'twitch' | 'vimeo';
 const PLATFORMS: { id: Platform; label: string; group: string }[] = [
@@ -73,14 +73,9 @@ export default function AmSongDiscovery() {
 
   const links = data ? [...data.channelLinks, ...data.otherLinks] : [];
   return <section className="ss-am-discovery overflow-hidden bg-transparent">
-    <header className="relative overflow-hidden border-b border-white/10 px-4 py-4 sm:px-5 sm:py-5">
-      <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#c6df75]/[.07] blur-3xl" />
-      <div className="relative flex items-start justify-between gap-4">
-        <div><p className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-[#c6df75]"><span className="h-1.5 w-1.5 rounded-full bg-[#c6df75] shadow-[0_0_12px_#c6df75]"/> Discovery engine / 01</p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-semibold tracking-tight text-white sm:text-2xl"><Music2 size={21} className="text-[#c6df75]"/> Cari preset dari lagu</h2>
-          <p className="mt-2 max-w-2xl text-xs leading-6 text-zinc-400 sm:text-sm">Cari memakai judul lagu, potongan lirik, atau nama sound. Setiap kandidat diperiksa lagi untuk memastikan ada bukti preset Alight Motion.</p>
-        </div><div className="hidden rounded-2xl border border-[#c6df75]/20 bg-[#c6df75]/[.06] p-3 sm:block"><Disc3 size={27} className="text-[#c6df75]"/></div>
-      </div>
+    <header className="border-b border-white/10 px-4 py-4 sm:px-5 sm:py-5">
+      <h2 className="text-base font-semibold text-white sm:text-lg">Cari preset dari lagu</h2>
+      <p className="mt-1.5 max-w-2xl text-xs leading-5 text-zinc-500">Masukkan judul lagu, potongan lirik, atau nama sound. Hasil diperiksa lagi untuk mencari bukti preset Alight Motion.</p>
     </header>
     <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
       <div><label htmlFor="am-song-search" className="mb-2 block text-xs font-semibold text-zinc-300">Kata kunci pencarian</label>
