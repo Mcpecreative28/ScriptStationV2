@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, classifyLink } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -170,4 +170,29 @@ test("does not register removed platforms", () => {
     assert.equal(PLATFORM_HOSTS[platform], undefined);
     assert.equal(PLATFORM_CAPABILITIES[platform], undefined);
   }
+});
+
+
+test("expands discovery into six phrase and partial-search variants", () => {
+  const queries = buildDiscoveryQueries("Merry Christmas", "youtube");
+  assert.equal(queries.length, 6);
+  assert.ok(queries.some((query) => /Merry Christmas.*Alight Motion tutorial/i.test(query)));
+  assert.ok(queries.some((query) => /Merry Christmas preset/i.test(query)));
+});
+
+test("parses DuckDuckGo public result links and rejects unrelated domains", () => {
+  const html = '<a class="result__a" href="https://www.tiktok.com/@editor/video/1234567890123">TikTok preset result</a>' +
+    '<a class="result__a" href="https://example.com/not-a-video">Wrong result</a>';
+  const results = parseSearchHtml(html, "tiktok", "duckduckgo");
+  assert.equal(results.length, 1);
+  assert.equal(results[0].platformId, "tiktok");
+  assert.match(results[0].title, /TikTok preset result/);
+});
+
+test("parses Google redirect URLs into verified platform links", () => {
+  const html = '<a href="/url?q=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabcdefghijk">YouTube preset</a>' +
+    '<a href="https://example.com/">Unrelated</a>';
+  const results = parseSearchHtml(html, "youtube", "google");
+  assert.equal(results.length, 1);
+  assert.equal(results[0].url, "https://www.youtube.com/watch?v=abcdefghijk");
 });
