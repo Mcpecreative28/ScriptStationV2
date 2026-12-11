@@ -34,6 +34,19 @@ AM Finder currently searches these 12 public sources:
 
 The engine distinguishes **search results**, **candidate-only**, **scanned**, and **failed** states. Search coverage does not imply that comments or replies were available. Deep scanning is limited to the highest-ranked candidates per request to keep serverless execution within its time budget.
 
+### Native social search provider (recommended)
+
+AM Finder can use SocialCrawl's native platform search as its primary discovery source for TikTok, Instagram, YouTube, Facebook, Threads and X. This avoids relying only on public HTML search pages that may return HTTP 403/500 from serverless hosting.
+
+1. Create an account at https://www.socialcrawl.dev/ and copy the API key. The provider currently documents 100 starter credits without a credit card.
+2. In Vercel, open **Project → Settings → Environment Variables**.
+3. Add `SOCIALCRAWL_API_KEY` with the key value for Production (and Preview only if you intentionally use Preview).
+4. Redeploy after the variable is saved. Never add the key to a `VITE_*` variable or frontend code.
+
+The integration calls `GET /v1/search/multi` for the selected supported platforms. Each successful platform page is currently 1 credit; empty and failed platforms are not charged. A full search across six supported platforms can therefore use up to 6 credits when all six return results. Repeated cached searches may be free. Check the provider's current balance and pricing before repeated use.
+
+Without this key, AM Finder keeps its existing public-only fallback paths. The other six sources (Bluesky, Mastodon, Snapchat, Kwai, Twitch and Vimeo) continue using their existing public protocol/index or metadata paths. No third-party provider can guarantee unrestricted access to every platform or every comment.
+
 ### Access and reliability
 
 - Public-only. Private posts, login-only content, DMs, and restricted account data are not accessed.
