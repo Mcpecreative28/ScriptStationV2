@@ -122,22 +122,33 @@ function rankCandidates(candidates, song, platform) {
 }
 
 async function searchYouTubeVideos(query) {
-  const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
-    method: "POST",
-    headers: {
-      ...BROWSER_HEADERS,
-      "Content-Type": "application/json",
-      Accept: "application/json, text/plain, */*",
-      Origin: "https://www.youtube.com",
-      Referer: "https://www.youtube.com/",
-      "X-Youtube-Client-Name": "1",
-      "X-Youtube-Client-Version": "2.20241202.00.00",
-    },
-    body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } }, query }),
-    signal: AbortSignal.timeout(6500),
-  });
-  if (!response.ok) throw new Error("YouTube search HTTP " + response.status);
-  return collectInnertubeVideos(await response.json(), query);
+  const clients = [
+    { name: "WEB", id: "1", version: "2.20241202.00.00", client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } },
+    { name: "ANDROID", id: "3", version: "19.09.37", client: { clientName: "ANDROID", clientVersion: "19.09.37", androidSdkVersion: 30, hl: "id", gl: "ID" } },
+  ];
+  const attempts = await Promise.allSettled(clients.map(async (client) => {
+    const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        ...BROWSER_HEADERS,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/plain, */*",
+        Origin: "https://www.youtube.com",
+        Referer: "https://www.youtube.com/",
+        "X-Youtube-Client-Name": client.id,
+        "X-Youtube-Client-Version": client.version,
+      },
+      body: JSON.stringify({ context: { client: client.client }, query }),
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!response.ok) throw new Error(client.name + " HTTP " + response.status);
+    return collectInnertubeVideos(await response.json(), query);
+  }));
+  const videos = attempts.flatMap((attempt) => attempt.status === "fulfilled" ? attempt.value : []);
+  if (!videos.length && attempts.every((attempt) => attempt.status === "rejected")) {
+    throw new Error(attempts.map((attempt) => attempt.status === "rejected" ? attempt.reason?.message : "").filter(Boolean).join("; "));
+  }
+  return [...new Map(videos.map((video) => [video.url, video])).values()];
 }
 
 
@@ -340,13 +351,17 @@ async function discoverPlatformCandidates(song, platform) {
     ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
     ...(indexed.status === "fulfilled" ? indexed.value : []),
   ];
-  if (!results.length && direct.every((item) => item.status === "rejected") && indexed.status === "rejected") {
-    const errors = [...direct, indexed].filter((item) => item.status === "rejected")
-      .map((item) => item.reason?.message || "Discovery gagal");
-    throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
+  const providerErrors = [
+    ...direct.filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Direct search gagal"),
+    ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index gagal"] : []),
+  ];
+  if (!results.length && providerErrors.length === direct.length + 1) {
+    throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
   }
   const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
-  return rankCandidates(unique, song, platform).slice(0, 30);
+  const ranked = rankCandidates(unique, song, platform).slice(0, 30);
+  ranked.providerErrors = providerErrors;
+  return ranked;
 }
 
 function slugifySong(value) {
@@ -504,11 +519,19 @@ async function searchSongPresets(song, platforms, scanVideo) {
     }
   });
   const sources = [], warnings = [], failed = [];
+  const providerDiagnostics = new Map();
   settled.forEach((entry) => {
-    if (entry.status === "fulfilled") sources.push(...entry.value);
-    else {
+    if (entry.status === "fulfilled") {
+      sources.push(...entry.value);
+      if (entry.value.providerErrors?.length) {
+        providerDiagnostics.set(entry.platform, entry.value.providerErrors);
+        warnings.push(PLATFORM_LABELS[entry.platform] + ": sebagian provider gagal — " + entry.value.providerErrors.join("; "));
+      }
+    } else {
       failed.push(entry.platform);
-      warnings.push(PLATFORM_LABELS[entry.platform] + ": indeks publik tidak merespons.");
+      const reason = entry.reason?.message || "semua provider tidak merespons";
+      providerDiagnostics.set(entry.platform, [reason]);
+      warnings.push(PLATFORM_LABELS[entry.platform] + ": " + reason);
     }
   });
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()]
@@ -595,6 +618,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
         id: platform,
         label: PLATFORM_LABELS[platform],
         ...PLATFORM_CAPABILITIES[platform],
+        search: PLATFORM_CAPABILITIES[platform].search + (providerDiagnostics.has(platform) ? " · sebagian gagal: " + providerDiagnostics.get(platform).join("; ").slice(0, 220) : ""),
         searchStatus: failed.includes(platform) ? "unavailable" : hasCandidate ? "results" : "no-results",
         scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
       };
