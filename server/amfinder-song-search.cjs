@@ -72,13 +72,17 @@ function collectInnertubeVideos(payload, query) {
   const visit = (value) => {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value)) { for (const item of value) visit(item); return; }
-    const renderer = value.videoRenderer || value.richItemRenderer?.content?.videoRenderer || value.compactVideoRenderer;
-    if (renderer?.videoId && !seen.has(renderer.videoId)) {
-      seen.add(renderer.videoId);
-      const title = (renderer.title?.runs || []).map((run) => run.text || "").join("") || renderer.title?.simpleText || query;
-      const author = (renderer.ownerText?.runs || renderer.shortBylineText?.runs || []).map((run) => run.text || "").join("");
-      const thumbnails = renderer.thumbnail?.thumbnails || [];
-      found.push({ title, url: "https://www.youtube.com/watch?v=" + renderer.videoId, description: "", platform: "YouTube", platformId: "youtube", author, cover: thumbnails.at(-1)?.url || "", discoverySource: "YouTube public search" });
+    const renderer = value.videoRenderer || value.richItemRenderer?.content?.videoRenderer || value.compactVideoRenderer || value.gridVideoRenderer || value.playlistVideoRenderer;
+    const lockup = value.lockupViewModel;
+    const videoId = renderer?.videoId || (lockup?.contentType === "LOCKUP_CONTENT_TYPE_VIDEO" ? lockup.contentId : "");
+    if (videoId && !seen.has(videoId)) {
+      seen.add(videoId);
+      const titleRuns = renderer?.title?.runs || lockup?.metadata?.lockupMetadataViewModel?.title?.content?.runs || [];
+      const title = titleRuns.map((run) => run.text || "").join("") || renderer?.title?.simpleText || lockup?.metadata?.lockupMetadataViewModel?.title?.content || query;
+      const authorRuns = renderer?.ownerText?.runs || renderer?.shortBylineText?.runs || lockup?.metadata?.lockupMetadataViewModel?.metadata?.content?.runs || [];
+      const author = authorRuns.map((run) => run.text || "").join("");
+      const thumbnails = renderer?.thumbnail?.thumbnails || lockup?.contentImage?.thumbnailViewModel?.image?.sources || [];
+      found.push({ title: String(title), url: "https://www.youtube.com/watch?v=" + videoId, description: "", platform: "YouTube", platformId: "youtube", author, cover: thumbnails.at(-1)?.url || thumbnails.at(-1)?.src || "", discoverySource: "YouTube public search" });
     }
     for (const [key, child] of Object.entries(value)) if (!["videoRenderer", "richItemRenderer", "compactVideoRenderer"].includes(key)) visit(child);
   };
@@ -216,26 +220,41 @@ function collectTikTokVideosFromHtml(html, query) {
   return [...new Map(output.map((item) => [item.url, item])).values()];
 }
 
+function collectTikWMVideos(payload, query) {
+  const rows = payload?.data?.videos || payload?.data?.items || payload?.videos || [];
+  return rows.map((row) => {
+    const author = row?.author || row?.authorInfo || {};
+    const username = author.unique_id || author.uniqueId || author.unique_id_str || "";
+    const id = String(row?.video_id || row?.aweme_id || row?.id || "");
+    const url = row?.share_url || row?.url || (username && id ? "https://www.tiktok.com/@" + encodeURIComponent(username) + "/video/" + id : "");
+    if (!url || !isPlatformUrl(url, "tiktok")) return null;
+    const title = String(row?.title || row?.desc || row?.description || query);
+    return { title: title.slice(0, 240), description: title.slice(0, 900), url, platform: "TikTok", platformId: "tiktok", author: username ? "@" + username : "", cover: row?.cover || row?.origin_cover || row?.thumbnail || "", discoverySource: "TikWM public search" };
+  }).filter(Boolean);
+}
 async function searchTikTokVideos(query) {
-  const url = "https://www.tiktok.com/search/video?q=" + encodeURIComponent(query);
-  const response = await fetch(url, {
-    headers: {
-      ...BROWSER_HEADERS,
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-      Referer: "https://www.tiktok.com/",
-      "Upgrade-Insecure-Requests": "1",
-      "Sec-Fetch-Dest": "document",
-      "Sec-Fetch-Mode": "navigate",
-      "Sec-Fetch-Site": "same-origin",
-    },
-    redirect: "follow",
-    signal: AbortSignal.timeout(6500),
-  });
-  if (!response.ok) throw new Error("TikTok public search HTTP " + response.status);
-  const html = await response.text();
-  const videos = collectTikTokVideosFromHtml(html, query);
-  if (!videos.length) throw new Error("TikTok merespons, tetapi data video publik tidak ditemukan pada halaman pencarian.");
-  return videos.slice(0, 20);
+  const attempts = await Promise.allSettled([
+    (async () => {
+      const url = "https://www.tiktok.com/search/video?q=" + encodeURIComponent(query);
+      const response = await fetch(url, {
+        headers: { ...BROWSER_HEADERS, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", Referer: "https://www.tiktok.com/", "Upgrade-Insecure-Requests": "1", "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "same-origin" },
+        redirect: "follow", signal: AbortSignal.timeout(6500),
+      });
+      if (!response.ok) throw new Error("TikTok public search HTTP " + response.status);
+      return collectTikTokVideosFromHtml(await response.text(), query);
+    })(),
+    (async () => {
+      const url = "https://www.tikwm.com/api/feed/search?keywords=" + encodeURIComponent(query) + "&count=20";
+      const response = await fetch(url, { headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://www.tikwm.com/" }, signal: AbortSignal.timeout(6500) });
+      if (!response.ok) throw new Error("TikWM public search HTTP " + response.status);
+      const payload = await response.json();
+      if (payload?.code !== 0 && payload?.code !== "0") throw new Error(payload?.msg || "TikWM search returned no data");
+      return collectTikWMVideos(payload, query);
+    })(),
+  ]);
+  const videos = attempts.flatMap((attempt) => attempt.status === "fulfilled" ? attempt.value : []);
+  if (!videos.length && attempts.every((attempt) => attempt.status === "rejected")) throw new Error(attempts.map((attempt) => attempt.status === "rejected" ? attempt.reason?.message : "").filter(Boolean).join("; "));
+  return [...new Map(videos.map((video) => [video.url, video])).values()].slice(0, 30);
 }
 
 async function searchBlueskyPosts(query) {
@@ -689,4 +708,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
