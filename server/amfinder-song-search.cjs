@@ -646,4 +646,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, discoverPlatformCandidates, classifyLink, searchSongPresets };
