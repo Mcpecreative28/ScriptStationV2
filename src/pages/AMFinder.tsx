@@ -88,6 +88,21 @@ function validUrl(value: string): boolean {
   }
 }
 
+function getVideoEmbedUrl(value?: string): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    const yt = url.searchParams.get('v') || url.pathname.match(/(?:shorts|embed)\/([\w-]{11})/)?.[1] || (host === 'youtu.be' ? url.pathname.slice(1) : '');
+    if ((host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') && /^[\w-]{11}$/.test(yt)) return `https://www.youtube-nocookie.com/embed/${yt}`;
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') { const id = url.pathname.split('/').filter(Boolean).pop(); if (id && /^\d+$/.test(id)) return `https://player.vimeo.com/video/${id}`; }
+    if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) { const id = url.pathname.match(/\/video\/(\d+)/)?.[1]; if (id) return `https://www.tiktok.com/player/v1/${id}?controls=1&description=1`; }
+    if (host === 'instagram.com' || host === 'instagr.am') { const match = url.pathname.match(/\/(?:reel|p|tv)\/([\w-]+)/); if (match) return `https://www.instagram.com/p/${match[1]}/embed`; }
+    if (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch') return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(value)}&show_text=false&width=560`;
+  } catch {}
+  return null;
+}
+
 function platformLabel(value?: string): string {
   const labels: Record<string, string> = {
     tiktok: 'TikTok',
@@ -234,6 +249,8 @@ export default function AMFinder() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<FinderResult | null>(null);
   const [copied, setCopied] = useState('');
+  const [mode, setMode] = useState<'song' | 'link'>('song');
+  const [showSourcePlayer, setShowSourcePlayer] = useState(false);
 
   async function copyText(value: string, id: string) {
     try {
@@ -350,6 +367,8 @@ export default function AMFinder() {
   const scannedComments = result?.scan?.comments ?? 0;
   const scannedReplies = result?.scan?.replies ?? 0;
   const scannedPages = result?.scan?.commentPages ?? (scannedComments > 0 ? 1 : 0);
+  const sourceVideoUrl = result?.video?.url || result?.videoUrl || url;
+  const sourceEmbedUrl = getVideoEmbedUrl(sourceVideoUrl);
 
   return (
     <Shell>
@@ -358,16 +377,19 @@ export default function AMFinder() {
           <header className="border-b border-white/10 pb-5">
             <div><p className="mb-2 text-xs font-medium text-[#c6df75]">AM Finder <span className="text-zinc-600">/ Preset discovery</span></p><h1 className="max-w-2xl text-2xl font-semibold leading-tight tracking-[-.035em] text-white sm:text-4xl">Temukan preset Alight Motion.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Cari berdasarkan lagu atau periksa tautan video. Hasil hanya menampilkan sumber publik yang berhasil diperiksa.</p></div>
           </header>
-          <AmSongDiscovery />
-          <details open={Boolean(result || loading || error)} className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-[#111713]">
-            <summary className="cursor-pointer px-4 py-3.5 text-sm font-semibold text-zinc-200">Periksa satu tautan secara langsung <span className="ml-2 text-xs font-normal text-zinc-500">Opsional</span></summary>
-            <div className="border-t border-white/10 p-4 sm:p-5">
-          <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+          <section className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-[#111713]">
+            <div className="grid grid-cols-2 gap-1 border-b border-white/10 bg-[#0b100d] p-1.5" role="tablist" aria-label="Mode pencarian AM Finder">
+              <button type="button" role="tab" aria-selected={mode === 'song'} onClick={() => setMode('song')} className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-all duration-200 ${mode === 'song' ? 'bg-[#c6df75] text-[#11150b] shadow-sm' : 'text-zinc-500 hover:bg-white/[.04] hover:text-zinc-200'}`}>Cari dari lagu</button>
+              <button type="button" role="tab" aria-selected={mode === 'link'} onClick={() => setMode('link')} className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-all duration-200 ${mode === 'link' ? 'bg-[#c6df75] text-[#11150b] shadow-sm' : 'text-zinc-500 hover:bg-white/[.04] hover:text-zinc-200'}`}>Periksa via tautan</button>
+            </div>
+            <div className={mode === 'song' ? 'block' : 'hidden'}><AmSongDiscovery /></div>
+            <div className={mode === 'link' ? 'block p-4 sm:p-5' : 'hidden'}>
+          <section className="grid gap-4">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#151b18]">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-4"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Source inspector</p><h2 className="mt-1 text-base font-semibold text-white">Masukkan tautan sumber</h2></div><AmFinderLensEmblem active={loading}/></div>
               <form onSubmit={handleSearch} className="p-5 sm:p-6"><label htmlFor="amfinder-url" className="mb-2 block text-xs font-medium text-zinc-300">URL post, video, atau tautan preset</label><div className="flex flex-col gap-2 sm:flex-row"><div className="relative min-w-0 flex-1"><Link2 size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500"/><input id="amfinder-url" type="url" value={url} onChange={(event)=>setUrl(event.target.value)} placeholder="Tempel tautan TikTok, YouTube, Instagram, Facebook, X, atau lainnya..." autoComplete="url" className="min-h-12 w-full rounded-xl border border-white/10 bg-[#0d1111] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-[#c6df75]/60 focus:ring-2 focus:ring-[#c6df75]/10"/></div><button type="submit" disabled={loading} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#c6df75] px-5 text-sm font-bold text-[#11150b] transition hover:bg-[#d7ee91] disabled:cursor-not-allowed disabled:opacity-60">{loading?<LoaderCircle size={17} className="animate-spin"/>:<Sparkles size={17}/>} {loading?'Memindai...':'Analisis sumber'} {!loading&&<ArrowUpRight size={16}/>}</button></div><div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-zinc-500"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Deskripsi video</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Komentar & balasan</span><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} className="text-[#c6df75]"/> Shortlink publik</span></div></form>
             </div>
-            <aside className="grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-1"><div className="bg-[#151b18] p-5"><Film size={18} className="text-[#c6df75]"/><h3 className="mt-3 text-sm font-semibold text-white">Telusuri percakapan</h3><p className="mt-1 text-xs leading-5 text-zinc-500">Tautan bisa berada di komentar utama maupun sub-balasan.</p></div><div className="bg-[#151b18] p-5"><LockKeyhole size={18} className="text-[#c6df75]"/><h3 className="mt-3 text-sm font-semibold text-white">Password terdeteksi</h3><p className="mt-1 text-xs leading-5 text-zinc-500">Password yang ditemukan ditampilkan bersama preset.</p></div></aside>
+
           </section>
           {loading&&<section aria-live="polite" className="mt-6 flex items-center gap-3 rounded-xl border border-[#c6df75]/20 bg-[#c6df75]/[.06] p-4"><LoaderCircle size={18} className="animate-spin text-[#c6df75]"/><div><p className="text-sm font-semibold text-white">Sedang memindai sumber</p><p className="mt-1 text-xs text-zinc-500">Menunggu respons provider dan akses komentar publik.</p></div></section>}
           {error&&!loading&&<section role="status" className="mt-6 flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/[.06] p-4"><TriangleAlert size={18} className="mt-0.5 shrink-0 text-amber-300"/><div><p className="text-sm font-semibold text-amber-100">{result?'Tidak ada preset publik yang ditemukan':'Pemindaian terkendala'}</p><p className="mt-1 break-words text-xs leading-5 text-amber-100/75">{error}</p></div></section>}
@@ -375,13 +397,13 @@ export default function AMFinder() {
             <div className="flex flex-col gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="font-mono text-[10px] uppercase tracking-[.18em] text-[#c6df75]">Scan report / {platformLabel(result.platform)}</p><h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">{result.found?`${result.totalPresets} preset ditemukan`:'Hasil inspeksi sumber'}</h2><p className="mt-1 text-xs text-zinc-500">{result.author? `Sumber: ${result.author}`:'Hasil pemindaian tautan publik'}</p></div><button type="button" onClick={resetSearch} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/10 px-4 text-xs font-semibold text-zinc-300 transition hover:bg-white/[.05]"><RotateCcw size={14}/> Pindai lagi</button></div>
             <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-4">{[['Preset valid',result.totalPresets],['Komentar',scannedComments],['Balasan',scannedReplies],['Halaman',scannedPages]].map(([label,value])=><div key={label} className="bg-[#151b18] p-4"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-white">{value}</p></div>)}</div>
             {result.scan?.stages?.length?<div className="mt-3 flex flex-wrap gap-2">{result.scan.stages.map((stage,index)=><span key={`${stage.stage}-${index}`} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-[11px] text-zinc-400"><CheckCircle2 size={13} className="text-[#c6df75]"/>{stage.detail}</span>)}</div>:null}
-            {result.video?.title&&<div className="mt-4 flex flex-col gap-3 rounded-xl border border-white/10 bg-[#151b18] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Video sumber</p><p className="mt-1 line-clamp-2 text-sm font-medium text-white">{result.video.title}</p>{result.video.stats&&<p className="mt-2 text-xs text-zinc-500">Views {formatCompactNumber(result.video.stats.views)} · Likes {formatCompactNumber(result.video.stats.likes)} · Komentar {formatCompactNumber(result.video.stats.comments)}</p>}</div>{result.videoUrl&&<a href={result.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 hover:bg-white/[.05]">Video asli <ExternalLink size={13}/></a>}</div>}
+            {result.video?.title&&<div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#0b100d]"><div className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">Video sumber</p><p className="mt-1 line-clamp-2 text-sm font-medium text-white">{result.video.title}</p>{result.video.stats&&<p className="mt-2 text-xs text-zinc-500">Views {formatCompactNumber(result.video.stats.views)} · Likes {formatCompactNumber(result.video.stats.likes)} · Komentar {formatCompactNumber(result.video.stats.comments)}</p>}</div><button type="button" onClick={()=>setShowSourcePlayer((value)=>!value)} disabled={!sourceEmbedUrl} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-[#c6df75] px-3 text-xs font-bold text-[#11150b] disabled:opacity-40"><Film size={14}/>{showSourcePlayer?'Tutup player':'Tonton di sini'}</button></div>{showSourcePlayer&&sourceEmbedUrl&&<div className="aspect-video bg-black"><iframe src={sourceEmbedUrl} title={result.video.title || 'Video sumber'} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen loading="lazy" referrerPolicy="strict-origin-when-cross-origin"/></div>}{!sourceEmbedUrl&&<p className="px-4 pb-4 text-[10px] text-zinc-500">Platform ini tidak menyediakan pemutar sematan yang bisa ditampilkan di situs lain.</p>}</div>}
             {result.presetLinks.length>0&&<div className="mt-5 grid gap-3 md:grid-cols-2">{result.presetLinks.map((preset,index)=>{const id=`${index}-${preset.url}`;return <article key={id} className="flex min-w-0 flex-col rounded-xl border border-white/10 bg-[#151b18] p-4 transition hover:border-[#c6df75]/30"><div className="flex items-start justify-between gap-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#c6df75]/10 text-[#c6df75]"><FileCode2 size={18}/></span><div className="flex flex-wrap justify-end gap-1.5">{preset.byAuthor&&<span className="rounded-md bg-[#c6df75]/10 px-2 py-1 text-[9px] text-[#d7ee91]">Kreator</span>}{preset.pinned&&<span className="rounded-md bg-white/[.06] px-2 py-1 text-[9px] text-zinc-400">Disematkan</span>}<span className="rounded-md border border-white/10 px-2 py-1 font-mono text-[9px] text-zinc-300">{presetType(preset.type)}</span></div></div><h3 className="mt-4 break-words text-sm font-semibold text-white">{preset.title||'Alight Motion Preset'}</h3><p className="mt-1 truncate font-mono text-[11px] text-zinc-500">{hostLabel(preset.url)}</p><div className="mt-3 flex flex-wrap gap-2 text-[10px] text-zinc-400">{preset.size&&<span className="rounded-md bg-white/[.04] px-2 py-1">{preset.size}</span>}{preset.ratio&&<span className="rounded-md bg-white/[.04] px-2 py-1">{preset.ratio}</span>}</div>{preset.password&&<div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-400/20 bg-amber-400/[.05] p-3"><div className="min-w-0"><p className="text-[9px] font-semibold uppercase tracking-widest text-amber-300/70">Password</p><p className="mt-1 break-all font-mono text-xs text-amber-100">{preset.password}</p></div><button type="button" onClick={()=>copyText(preset.password!,`pw-${id}`)} aria-label="Salin password" className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-amber-300/20 text-amber-200">{copied===`pw-${id}`?<Check size={14}/>:<Copy size={14}/>}</button></div>}<div className="mt-auto grid grid-cols-[1fr_42px] gap-2 border-t border-white/10 pt-4 mt-4"><a href={preset.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#c6df75] px-3 text-xs font-bold text-[#11150b] hover:bg-[#d7ee91]">Buka preset <ArrowUpRight size={14}/></a><button type="button" onClick={()=>copyText(preset.url,`url-${id}`)} aria-label="Salin tautan preset" className="grid min-h-10 place-items-center rounded-lg border border-white/10 text-zinc-300 hover:bg-white/[.05]">{copied===`url-${id}`?<Check size={15}/>:<Copy size={15}/>}</button></div></article>})}</div>}
             {result.otherLinks?.length?<div className="mt-6 rounded-xl border border-white/10 bg-[#151b18] p-4"><h3 className="text-xs font-semibold text-white">Tautan lain · {result.otherLinks.length}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{result.otherLinks.map((item,index)=><a key={`${item.url}-${index}`} href={item.url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2.5 text-xs text-zinc-400 hover:text-white"><span className="truncate font-mono">{item.origin||hostLabel(item.url)}</span><ExternalLink size={13}/></a>)}</div></div>:null}
           </section>}
           {!loading&&!result&&!error&&<p className="mt-4 text-xs leading-5 text-zinc-600">Pemeriksaan langsung mendukung tautan publik. Akses komentar dapat berbeda di setiap platform.</p>}
             </div>
-          </details>
+          </section>
         </div>
       </main>
     </Shell>
