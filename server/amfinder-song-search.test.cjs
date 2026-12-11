@@ -143,7 +143,7 @@ test("ranks candidates by song match and preset context instead of platform alon
 
 
 test("registers broad social discovery sources with honest capability levels", () => {
-  for (const platform of ["tiktok", "youtube", "instagram", "facebook", "x", "threads", "capcut", "reddit", "telegram", "pinterest", "bluesky", "mastodon", "linkedin", "snapchat", "kwai", "twitch", "vimeo"]) {
+  for (const platform of ["tiktok", "youtube", "instagram", "facebook", "x", "threads", "bluesky", "mastodon", "snapchat", "kwai", "twitch", "vimeo"]) {
     assert.ok(PLATFORM_HOSTS[platform], platform + " must be registered");
     assert.ok(PLATFORM_CAPABILITIES[platform], platform + " must describe its capabilities");
   }
@@ -153,11 +153,21 @@ test("registers broad social discovery sources with honest capability levels", (
 
 test("platform URL allowlist parser accepts the added social platforms", () => {
   for (const [platform, url] of [
-    ["reddit", "https://www.reddit.com/r/alightmotion/comments/abc123/post"],
-    ["telegram", "https://t.me/public_channel/12"],
     ["bluesky", "https://bsky.app/profile/editor.bsky.social/post/abc123"],
-    ["pinterest", "https://www.pinterest.com/pin/123456/"],
+    ["mastodon", "https://mastodon.social/@editor/123"],
+    ["snapchat", "https://www.snapchat.com/spotlight/abc"],
+    ["kwai", "https://www.kwai.com/@editor/video/123"],
+    ["twitch", "https://www.twitch.tv/editor"],
+    ["vimeo", "https://vimeo.com/123456"],
   ]) {
     assert.equal(PLATFORM_HOSTS[platform].some((domain) => new URL(url).hostname.endsWith(domain)), true);
+  }
+});
+
+
+test("does not register removed platforms", () => {
+  for (const platform of ["capcut", "reddit", "telegram", "pinterest", "linkedin"]) {
+    assert.equal(PLATFORM_HOSTS[platform], undefined);
+    assert.equal(PLATFORM_CAPABILITIES[platform], undefined);
   }
 });

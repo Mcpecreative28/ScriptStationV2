@@ -5,13 +5,8 @@ const PLATFORM_HOSTS = {
   facebook: ["facebook.com", "fb.watch", "fb.com"],
   x: ["x.com", "twitter.com"],
   threads: ["threads.net", "threads.com"],
-  capcut: ["capcut.com"],
-  reddit: ["reddit.com", "redd.it"],
-  telegram: ["t.me", "telegram.me"],
-  pinterest: ["pinterest.com", "pin.it"],
   bluesky: ["bsky.app"],
   mastodon: ["mastodon.social", "mastodon.online", "mastodon.world", "mstdn.social", "fosstodon.org", "mas.to", "infosec.exchange", "techhub.social", "hachyderm.io", "social.vivaldi.net", "mastodon.art"],
-  linkedin: ["linkedin.com"],
   snapchat: ["snapchat.com"],
   kwai: ["kwai.com", "kwai-video.com"],
   twitch: ["twitch.tv"],
@@ -19,9 +14,8 @@ const PLATFORM_HOSTS = {
 };
 const PLATFORM_LABELS = {
   tiktok: "TikTok", youtube: "YouTube", instagram: "Instagram",
-  facebook: "Facebook", x: "X", threads: "Threads", capcut: "CapCut",
-  reddit: "Reddit", telegram: "Telegram", pinterest: "Pinterest",
-  bluesky: "Bluesky", mastodon: "Mastodon", linkedin: "LinkedIn",
+  facebook: "Facebook", x: "X", threads: "Threads",
+  bluesky: "Bluesky", mastodon: "Mastodon",
   snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
 };
 const PLATFORM_CAPABILITIES = {
@@ -31,13 +25,8 @@ const PLATFORM_CAPABILITIES = {
   facebook: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
   x: { search: "web index", scan: "public post metadata provider; replies unavailable", level: "partial" },
   threads: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
-  capcut: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
-  reddit: { search: "web index", scan: "post + komentar publik bila tersedia", level: "partial" },
-  telegram: { search: "web index", scan: "preview channel publik", level: "partial" },
-  pinterest: { search: "web index", scan: "metadata pin publik", level: "metadata" },
   bluesky: { search: "AT Protocol + web index", scan: "post + thread publik", level: "deep" },
   mastodon: { search: "web index", scan: "public status + conversation thread API", level: "deep" },
-  linkedin: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   snapchat: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   kwai: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   twitch: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
@@ -478,7 +467,8 @@ async function searchSongPresets(song, platforms, scanVideo) {
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
-  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "telegram", "mastodon", "x", "facebook", "threads", "reddit", "pinterest", "capcut", "linkedin", "kwai", "snapchat", "twitch", "vimeo"];
+  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
+
   const candidatesByPlatform = new Map(scanPriority.map((platform) => [
     platform,
     eligibleSources.filter((source) => source.platformId === platform),
