@@ -239,28 +239,37 @@ async function searchTikTokVideos(query) {
 }
 
 async function searchBlueskyPosts(query) {
-  const endpoint = "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=" + encodeURIComponent(query) + "&limit=25";
-  const response = await fetch(endpoint, {
-    headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://bsky.app/" },
-    signal: AbortSignal.timeout(6500),
-  });
-  if (!response.ok) throw new Error("Bluesky public search HTTP " + response.status);
-  const payload = await response.json();
-  return (payload.posts || []).map((post) => {
-    const uri = String(post.uri || "");
-    const rkey = uri.split("/").at(-1) || "";
-    const handle = post.author?.handle || "";
-    const text = post.record?.text || "";
-    return {
-      title: text.slice(0, 240) || query,
-      description: text.slice(0, 900),
-      url: handle && rkey ? "https://bsky.app/profile/" + encodeURIComponent(handle) + "/post/" + rkey : "",
-      platform: "Bluesky",
-      platformId: "bluesky",
-      author: handle ? "@" + handle : "",
-      discoverySource: "Bluesky AT Protocol public search",
-    };
-  }).filter((item) => item.url);
+  const hosts = ["https://public.api.bsky.app", "https://api.bsky.app"];
+  const errors = [];
+  for (const host of hosts) {
+    try {
+      const endpoint = host + "/xrpc/app.bsky.feed.searchPosts?q=" + encodeURIComponent(query) + "&limit=25";
+      const response = await fetch(endpoint, {
+        headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://bsky.app/" },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const payload = await response.json();
+      return (payload.posts || []).map((post) => {
+        const uri = String(post.uri || "");
+        const rkey = uri.split("/").at(-1) || "";
+        const handle = post.author?.handle || "";
+        const text = post.record?.text || "";
+        return {
+          title: text.slice(0, 240) || query,
+          description: text.slice(0, 900),
+          url: handle && rkey ? "https://bsky.app/profile/" + encodeURIComponent(handle) + "/post/" + rkey : "",
+          platform: "Bluesky",
+          platformId: "bluesky",
+          author: handle ? "@" + handle : "",
+          discoverySource: "Bluesky AT Protocol public search (" + new URL(host).hostname + ")",
+        };
+      }).filter((item) => item.url);
+    } catch (error) {
+      errors.push(host + ": " + (error instanceof Error ? error.message : String(error)));
+    }
+  }
+  throw new Error("Bluesky search unavailable — " + errors.join("; "));
 }
 
 function decodeSearchHtml(value) {
@@ -272,22 +281,26 @@ function decodeSearchHtml(value) {
 }
 function parseSearchHtml(html, platform, engine) {
   const output = [], seen = new Set();
-  const patterns = engine === "duckduckgo"
-    ? /<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
-    : /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  for (const match of String(html || "").matchAll(patterns)) {
-    let href = decodeSearchHtml(match[1]);
+  const anchors = String(html || "").match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
+  for (const anchor of anchors) {
+    const attr = (name) => {
+      const match = anchor.match(new RegExp("\\b" + name + "=[\\\"']([^\\\"']+)[\\\"']", "i"));
+      return match ? decodeSearchHtml(match[1]) : "";
+    };
+    let href = attr("href");
+    if (!href) continue;
     try {
-      const parsed = new URL(href, engine === "duckduckgo" ? "https://duckduckgo.com" : "https://www.google.com");
-      if (engine === "duckduckgo" && parsed.searchParams.has("uddg")) href = parsed.searchParams.get("uddg") || "";
-      else if (engine === "google" && parsed.pathname === "/url") href = parsed.searchParams.get("q") || parsed.searchParams.get("url") || "";
+      const parsed = new URL(href, engine === "duckduckgo" ? "https://duckduckgo.com" : engine === "yahoo" ? "https://search.yahoo.com" : "https://www.google.com");
+      if (parsed.searchParams.has("uddg")) href = parsed.searchParams.get("uddg") || "";
+      else if (parsed.pathname === "/url") href = parsed.searchParams.get("q") || parsed.searchParams.get("url") || "";
+      else if (parsed.hostname.endsWith("search.yahoo.com") && parsed.searchParams.has("u")) href = parsed.searchParams.get("u") || "";
     } catch {}
     if (!href || !isPlatformUrl(href, platform) || seen.has(href)) continue;
-    const title = decodeSearchHtml(match[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-    if (!title || title.length < 3) continue;
+    const title = decodeSearchHtml(anchor.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (!title || title.length < 3 || /^(cache|translate|more results)$/i.test(title)) continue;
     seen.add(href);
     output.push({ title: title.slice(0, 240), url: href, description: "", platform: PLATFORM_LABELS[platform], platformId: platform, discoverySource: engine + " public web index" });
-    if (output.length >= 20) break;
+    if (output.length >= 25) break;
   }
   return output;
 }
@@ -296,14 +309,17 @@ async function fetchSearchHtml(url, platform, engine) {
     headers: {
       ...BROWSER_HEADERS,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      Referer: engine === "duckduckgo" ? "https://duckduckgo.com/" : "https://www.google.com/",
+      Referer: engine === "duckduckgo" ? "https://duckduckgo.com/" : engine === "yahoo" ? "https://search.yahoo.com/" : "https://www.google.com/",
     },
     redirect: "follow",
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(engine + " search HTTP " + response.status);
-  return parseSearchHtml(await response.text(), platform, engine);
+  const html = await response.text();
+  if (/captcha|unusual traffic|robot check|access denied/i.test(html.slice(0, 12000))) throw new Error(engine + " returned a bot-check page");
+  return parseSearchHtml(html, platform, engine);
 }
+
 async function searchBingCandidates(song, platform) {
   const baseQueries = buildPlatformQueries(song, platform);
   const discoveryQueries = buildDiscoveryQueries(song, platform);
@@ -326,12 +342,14 @@ async function searchBingCandidates(song, platform) {
     }),
     fetchSearchHtml("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), platform, "duckduckgo"),
     fetchSearchHtml("https://www.google.com/search?gbv=1&num=20&q=" + encodeURIComponent(query), platform, "google"),
+    fetchSearchHtml("https://search.yahoo.com/search?p=" + encodeURIComponent(query), platform, "yahoo"),
+    fetchSearchHtml("https://www.google.com/search?tbm=vid&num=20&q=" + encodeURIComponent(query), platform, "google video"),
   ];
   const results = await Promise.allSettled(tasks);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
-  if (!found.length && results.every((entry) => entry.status === "rejected")) {
-    throw new Error(results.map((entry) => entry.status === "rejected" ? (entry.reason?.message || "Search provider failed") : "").filter(Boolean).join("; "));
-  }
+  const errors = results.filter((entry) => entry.status === "rejected").map((entry) => entry.reason?.message || "Search provider failed");
+  if (!found.length && errors.length === results.length) throw new Error(errors.join("; "));
+  found.providerErrors = errors;
   return found;
 }
 
@@ -351,10 +369,11 @@ async function discoverPlatformCandidates(song, platform) {
     ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
     ...(indexed.status === "fulfilled" ? indexed.value : []),
   ];
-  const providerErrors = [
+  const providerErrors = [...new Set([
     ...direct.filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Direct search gagal"),
     ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index gagal"] : []),
-  ];
+    ...(indexed.status === "fulfilled" ? (indexed.value.providerErrors || []) : []),
+  ])];
   if (!results.length && providerErrors.length === direct.length + 1) {
     throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
   }
@@ -630,8 +649,8 @@ async function searchSongPresets(song, platforms, scanVideo) {
         id: platform,
         label: PLATFORM_LABELS[platform],
         ...PLATFORM_CAPABILITIES[platform],
-        search: PLATFORM_CAPABILITIES[platform].search + (providerDiagnostics.has(platform) ? " · sebagian gagal: " + providerDiagnostics.get(platform).join("; ").slice(0, 220) : ""),
-        searchStatus: failed.includes(platform) ? "unavailable" : hasCandidate ? "results" : "no-results",
+        search: PLATFORM_CAPABILITIES[platform].search + (providerDiagnostics.has(platform) ? " · provider gagal: " + [...new Set(providerDiagnostics.get(platform))].join("; ").slice(0, 180) : ""),
+        searchStatus: failed.includes(platform) || (!hasCandidate && providerDiagnostics.has(platform)) ? "unavailable" : hasCandidate ? "results" : "no-results",
         scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
       };
     }),
