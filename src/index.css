@@ -578,3 +578,48 @@ body { background: #0a100d; }
   .ss-amfinder-page { padding-left: 14px; padding-right: 14px; }
   .ss-amfinder-page .ss-am-discovery { border-radius: 14px; }
 }
+
+
+/* Header layout repair — keep the brand, quick search and actions in one stable row. */
+.ss-topbar__inner { min-width: 0; }
+.ss-topbar__inner > .ss-brand { flex: 0 1 auto; min-width: 0; max-width: 34%; }
+.ss-brand > span { min-width: 0; }
+.ss-brand__name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ss-command-trigger { flex: 0 1 260px; min-width: 42px; }
+.ss-topbar__actions { flex: 0 0 auto; margin-left: auto; }
+.ss-topbar__action { flex-shrink: 0; }
+.ss-topbar__menu { flex: 0 0 auto; }
+
+@media (max-width: 1023px) {
+  .ss-topbar { padding-left: 12px; padding-right: 12px; }
+  .ss-topbar__inner { gap: 8px; }
+  .ss-topbar__inner > .ss-brand { max-width: min(48%, 230px); }
+  .ss-command-trigger { flex: 0 0 40px; width: 40px; min-width: 40px; height: 40px; justify-content: center; padding: 0; }
+  .ss-command-trigger span, .ss-command-trigger kbd { display: none; }
+  .ss-topbar__actions { gap: 3px; }
+}
+
+@media (max-width: 520px) {
+  .ss-topbar { padding: max(8px, env(safe-area-inset-top)) 10px 0; }
+  .ss-topbar__inner {
+    min-height: 54px;
+    gap: 6px;
+    padding: 0 7px 0 10px;
+    border-radius: 15px;
+  }
+  .ss-topbar__inner > .ss-brand { max-width: calc(100% - 126px); gap: 8px; }
+  .ss-brand img { width: 30px; height: 30px; }
+  .ss-brand__name { font-size: 13px; letter-spacing: -.035em; }
+  .ss-brand__edition { display: none; }
+  .ss-command-trigger { flex-basis: 34px; width: 34px; min-width: 34px; height: 36px; border-radius: 10px; }
+  .ss-topbar__actions { gap: 2px; }
+  .ss-topbar__action { width: 36px; min-width: 36px; min-height: 36px; padding: 0; border-radius: 10px; }
+  .ss-topbar__action .ss-topbar__action-label { display: none; }
+  .ss-menu-panel { right: -1px; width: min(560px, calc(100vw - 20px)); }
+}
+
+@media (max-width: 360px) {
+  .ss-topbar__inner > .ss-brand { max-width: calc(100% - 116px); }
+  .ss-brand__name { font-size: 12px; }
+  .ss-command-trigger { display: none; }
+}
