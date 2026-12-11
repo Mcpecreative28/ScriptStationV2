@@ -419,10 +419,13 @@ async function discoverPlatformCandidates(song, platform, socialCandidates = [],
     : platform === "tiktok" ? searchTikTokVideos
     : platform === "bluesky" ? searchBlueskyPosts
     : null;
-  const directSearches = directEnabled && directSearch ? queries.map((query) => directSearch(query)) : [];
+  const useSocialCrawl = socialCandidates.length > 0;
+  const directSearches = !useSocialCrawl && directEnabled && directSearch ? queries.map((query) => directSearch(query)) : [];
   const [direct, indexed] = await Promise.all([
     Promise.allSettled(directSearches),
-    searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+    useSocialCrawl
+      ? Promise.resolve({ status: "fulfilled", value: [] })
+      : searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
   ]);
   const results = [
     ...socialCandidates,
