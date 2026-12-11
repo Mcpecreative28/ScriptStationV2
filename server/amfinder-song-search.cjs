@@ -841,7 +841,11 @@ async function searchSongPresets(song, platforms, scanVideo) {
     }),
     sources: uniqueSources, videos: videoReports, scan: { candidates: selectedScanCandidates.length, attempted: scans.length, failed: scanFailures.length, failures: scanFailures.slice(0, 8) }, presetLinks: [...presetMap.values()],
     channelLinks, otherLinks: [...linkMap.values()].filter((link) => link.label !== "WhatsApp"),
-    warnings: [...warnings, "Hasil berasal dari indeks web publik dan video publik yang berhasil dipindai. Bio/komentar yang tidak diindeks atau dibatasi platform tidak dijamin muncul."],
+    warnings: [
+      ...warnings,
+      ...(!process.env.SOCIALCRAWL_API_KEY ? ["Provider pencarian native belum diaktifkan. Tambahkan SOCIALCRAWL_API_KEY di Vercel agar TikTok, Instagram, YouTube, Facebook, Threads, dan X memakai mesin pencarian platform khusus."] : []),
+      "Hasil hanya mencakup konten publik yang berhasil diakses. Bio, komentar, dan balasan yang dibatasi platform tidak dijamin tersedia.",
+    ],
     counts: {
       sources: uniqueSources.length, candidates: selectedScanCandidates.length, scanned: scans.length - scanFailures.length, scanFailed: scanFailures.length, videos: videoReports.length, presets: presetMap.size,
       comments: videoReports.reduce((sum, video) => sum + video.comments, 0),
