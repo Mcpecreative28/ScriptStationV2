@@ -91,12 +91,15 @@ function buildDiscoveryQueries(song, platform) {
   const phrase = clean.replace(/["\\]/g, " ").trim();
   const partial = words.join(" ");
   const suffixes = platform === "youtube"
-    ? ["alight motion preset", "alight motion edit", "AM preset XML", "preset lyrics edit"]
-    : ["alight motion preset", "preset AM", "XML preset", "edit preset"];
-  return [...new Set([
+    ? ["alight motion preset", "alight motion edit", "AM preset XML", "preset lyrics edit", "Alight Motion tutorial"]
+    : ["alight motion preset", "preset AM", "XML preset", "edit preset", "Alight Motion template"];
+  const variants = [
     ...suffixes.map((suffix) => phrase + " " + suffix),
     partial + " alight motion preset",
-  ])].filter((value) => value.length >= 3).slice(0, 5);
+    phrase + " edit preset",
+    phrase + " preset",
+  ];
+  return [...new Set(variants)].filter((value) => value.length >= 3).slice(0, 6);
 }
 
 function scoreCandidateRelevance(candidate, song, platform) {
@@ -119,22 +122,33 @@ function rankCandidates(candidates, song, platform) {
 }
 
 async function searchYouTubeVideos(query) {
-  const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
-    method: "POST",
-    headers: {
-      ...BROWSER_HEADERS,
-      "Content-Type": "application/json",
-      Accept: "application/json, text/plain, */*",
-      Origin: "https://www.youtube.com",
-      Referer: "https://www.youtube.com/",
-      "X-Youtube-Client-Name": "1",
-      "X-Youtube-Client-Version": "2.20241202.00.00",
-    },
-    body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } }, query }),
-    signal: AbortSignal.timeout(6500),
-  });
-  if (!response.ok) throw new Error("YouTube search HTTP " + response.status);
-  return collectInnertubeVideos(await response.json(), query);
+  const clients = [
+    { name: "WEB", id: "1", version: "2.20241202.00.00", client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } },
+    { name: "ANDROID", id: "3", version: "19.09.37", client: { clientName: "ANDROID", clientVersion: "19.09.37", androidSdkVersion: 30, hl: "id", gl: "ID" } },
+  ];
+  const attempts = await Promise.allSettled(clients.map(async (client) => {
+    const response = await fetch("https://www.youtube.com/youtubei/v1/search?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        ...BROWSER_HEADERS,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/plain, */*",
+        Origin: "https://www.youtube.com",
+        Referer: "https://www.youtube.com/",
+        "X-Youtube-Client-Name": client.id,
+        "X-Youtube-Client-Version": client.version,
+      },
+      body: JSON.stringify({ context: { client: client.client }, query }),
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!response.ok) throw new Error(client.name + " HTTP " + response.status);
+    return collectInnertubeVideos(await response.json(), query);
+  }));
+  const videos = attempts.flatMap((attempt) => attempt.status === "fulfilled" ? attempt.value : []);
+  if (!videos.length && attempts.every((attempt) => attempt.status === "rejected")) {
+    throw new Error(attempts.map((attempt) => attempt.status === "rejected" ? attempt.reason?.message : "").filter(Boolean).join("; "));
+  }
+  return [...new Map(videos.map((video) => [video.url, video])).values()];
 }
 
 
@@ -249,34 +263,81 @@ async function searchBlueskyPosts(query) {
   }).filter((item) => item.url);
 }
 
+function decodeSearchHtml(value) {
+  return String(value || "")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+function parseSearchHtml(html, platform, engine) {
+  const output = [], seen = new Set();
+  const patterns = engine === "duckduckgo"
+    ? /<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
+    : /<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const match of String(html || "").matchAll(patterns)) {
+    let href = decodeSearchHtml(match[1]);
+    try {
+      const parsed = new URL(href, engine === "duckduckgo" ? "https://duckduckgo.com" : "https://www.google.com");
+      if (engine === "duckduckgo" && parsed.searchParams.has("uddg")) href = parsed.searchParams.get("uddg") || "";
+      else if (engine === "google" && parsed.pathname === "/url") href = parsed.searchParams.get("q") || parsed.searchParams.get("url") || "";
+    } catch {}
+    if (!href || !isPlatformUrl(href, platform) || seen.has(href)) continue;
+    const title = decodeSearchHtml(match[2].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (!title || title.length < 3) continue;
+    seen.add(href);
+    output.push({ title: title.slice(0, 240), url: href, description: "", platform: PLATFORM_LABELS[platform], platformId: platform, discoverySource: engine + " public web index" });
+    if (output.length >= 20) break;
+  }
+  return output;
+}
+async function fetchSearchHtml(url, platform, engine) {
+  const response = await fetch(url, {
+    headers: {
+      ...BROWSER_HEADERS,
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      Referer: engine === "duckduckgo" ? "https://duckduckgo.com/" : "https://www.google.com/",
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(engine + " search HTTP " + response.status);
+  return parseSearchHtml(await response.text(), platform, engine);
+}
 async function searchBingCandidates(song, platform) {
   const baseQueries = buildPlatformQueries(song, platform);
   const discoveryQueries = buildDiscoveryQueries(song, platform);
-  const queries = [...new Set([discoveryQueries[0], baseQueries[1]])].filter(Boolean).slice(0, 2);
-  const results = await Promise.allSettled(queries.map(async (query) => {
-    const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
-    const response = await fetch(url, {
-      headers: {
-        ...BROWSER_HEADERS,
-        "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.2; +https://github.com/Mcpecreative28/ScriptStationV2)",
-        Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
-        Referer: "https://www.bing.com/",
-      },
-      signal: AbortSignal.timeout(5500),
-    });
-    if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
-    return parseBingRss(await response.text(), platform);
-  }));
+  const query = discoveryQueries[0] || baseQueries[0];
+  const indexedQueries = [...new Set([discoveryQueries[1], baseQueries[1]])].filter(Boolean).slice(0, 2);
+  const tasks = [
+    ...indexedQueries.map(async (item) => {
+      const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(item);
+      const response = await fetch(url, {
+        headers: {
+          ...BROWSER_HEADERS,
+          "User-Agent": "Mozilla/5.0 (compatible; ScriptStationAMFinder/2.3; +https://github.com/Mcpecreative28/ScriptStationV2)",
+          Accept: "application/rss+xml,application/xml,text/xml,*/*;q=0.8",
+          Referer: "https://www.bing.com/",
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
+      return parseBingRss(await response.text(), platform);
+    }),
+    fetchSearchHtml("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query), platform, "duckduckgo"),
+    fetchSearchHtml("https://www.google.com/search?gbv=1&num=20&q=" + encodeURIComponent(query), platform, "google"),
+  ];
+  const results = await Promise.allSettled(tasks);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
   if (!found.length && results.every((entry) => entry.status === "rejected")) {
-    throw new Error(results.map((entry) => entry.reason?.message || "Bing search failed").join("; "));
+    throw new Error(results.map((entry) => entry.status === "rejected" ? (entry.reason?.message || "Search provider failed") : "").filter(Boolean).join("; "));
   }
   return found;
 }
 
 async function discoverPlatformCandidates(song, platform) {
   const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
-  const queries = buildDiscoveryQueries(song, platform).slice(0, 2);
+  const queries = buildDiscoveryQueries(song, platform).slice(0, 4);
   const directSearch = platform === "youtube" ? searchYouTubeVideos
     : platform === "tiktok" ? searchTikTokVideos
     : platform === "bluesky" ? searchBlueskyPosts
@@ -290,13 +351,17 @@ async function discoverPlatformCandidates(song, platform) {
     ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []),
     ...(indexed.status === "fulfilled" ? indexed.value : []),
   ];
-  if (!results.length && direct.every((item) => item.status === "rejected") && indexed.status === "rejected") {
-    const errors = [...direct, indexed].filter((item) => item.status === "rejected")
-      .map((item) => item.reason?.message || "Discovery gagal");
-    throw new Error(errors.join(" | ") || "Tidak ada kandidat publik yang ditemukan.");
+  const providerErrors = [
+    ...direct.filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Direct search gagal"),
+    ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index gagal"] : []),
+  ];
+  if (!results.length && providerErrors.length === direct.length + 1) {
+    throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
   }
   const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
-  return rankCandidates(unique, song, platform);
+  const ranked = rankCandidates(unique, song, platform).slice(0, 30);
+  ranked.providerErrors = providerErrors;
+  return ranked;
 }
 
 function slugifySong(value) {
@@ -454,34 +519,54 @@ async function searchSongPresets(song, platforms, scanVideo) {
     }
   });
   const sources = [], warnings = [], failed = [];
+  const providerDiagnostics = new Map();
   settled.forEach((entry) => {
-    if (entry.status === "fulfilled") sources.push(...entry.value);
-    else {
+    if (entry.status === "fulfilled") {
+      sources.push(...entry.value);
+      if (entry.value.providerErrors?.length) {
+        providerDiagnostics.set(entry.platform, entry.value.providerErrors);
+        warnings.push(PLATFORM_LABELS[entry.platform] + ": sebagian provider gagal — " + entry.value.providerErrors.join("; "));
+      }
+    } else {
       failed.push(entry.platform);
-      warnings.push(PLATFORM_LABELS[entry.platform] + ": indeks publik tidak merespons.");
+      const reason = entry.reason?.message || "semua provider tidak merespons";
+      providerDiagnostics.set(entry.platform, [reason]);
+      warnings.push(PLATFORM_LABELS[entry.platform] + ": " + reason);
     }
   });
   const uniqueSources = [...new Map(sources.map((source) => [source.url, source])).values()]
     .sort((a, b) => scoreCandidateRelevance(b, song, b.platformId) - scoreCandidateRelevance(a, song, a.platformId))
-    .slice(0, 40);
+    .slice(0, 72);
   if (failed.length === selected.length) throw new Error("Indeks pencarian tidak tersedia. Coba kembali beberapa saat lagi.");
 
   const eligibleSources = uniqueSources.filter((source) => Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, source.platformId));
-  const scanPriority = ["tiktok", "youtube", "instagram", "bluesky", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
-
+  const scanPriority = ["tiktok", "youtube", "bluesky", "instagram", "mastodon", "x", "facebook", "threads", "kwai", "snapchat", "twitch", "vimeo"];
+  const scanQuota = { tiktok: 4, youtube: 4, bluesky: 1, instagram: 1, mastodon: 1, x: 1, facebook: 1, threads: 1, kwai: 1, snapchat: 1, twitch: 1, vimeo: 1 };
   const candidatesByPlatform = new Map(scanPriority.map((platform) => [
     platform,
     eligibleSources.filter((source) => source.platformId === platform),
   ]));
   const scanCandidates = [];
-  const maxPerPlatform = Math.max(1, ...[...candidatesByPlatform.values()].map((items) => items.length));
-  for (let rank = 0; rank < maxPerPlatform; rank++) {
-    for (const platform of scanPriority) {
-      const candidate = candidatesByPlatform.get(platform)?.[rank];
-      if (candidate) scanCandidates.push(candidate);
+  const selectedUrls = new Set();
+  for (const platform of scanPriority) {
+    for (const candidate of (candidatesByPlatform.get(platform) || []).slice(0, scanQuota[platform] || 1)) {
+      if (!selectedUrls.has(candidate.url)) {
+        selectedUrls.add(candidate.url);
+        scanCandidates.push(candidate);
+      }
     }
   }
-  const selectedScanCandidates = scanCandidates.slice(0, 10);
+  for (let rank = 0; scanCandidates.length < 16 && rank < 30; rank++) {
+    for (const platform of scanPriority) {
+      const candidate = candidatesByPlatform.get(platform)?.[rank];
+      if (candidate && !selectedUrls.has(candidate.url)) {
+        selectedUrls.add(candidate.url);
+        scanCandidates.push(candidate);
+      }
+      if (scanCandidates.length >= 16) break;
+    }
+  }
+  const selectedScanCandidates = scanCandidates.slice(0, 16);
   const scans = await mapConcurrent(selectedScanCandidates, 4, async (source) => {
     const response = await scanVideo(source.url);
     if (!response?.status || !response?.result) throw new Error(response?.error || "Video tidak dapat dipindai.");
@@ -545,6 +630,7 @@ async function searchSongPresets(song, platforms, scanVideo) {
         id: platform,
         label: PLATFORM_LABELS[platform],
         ...PLATFORM_CAPABILITIES[platform],
+        search: PLATFORM_CAPABILITIES[platform].search + (providerDiagnostics.has(platform) ? " · sebagian gagal: " + providerDiagnostics.get(platform).join("; ").slice(0, 220) : ""),
         searchStatus: failed.includes(platform) ? "unavailable" : hasCandidate ? "results" : "no-results",
         scanStatus: wasScanned ? scanFailed ? "failed" : "scanned" : hasCandidate ? "candidate-only" : "no-candidate",
       };
@@ -560,4 +646,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, searchTikTokVideos, searchBlueskyPosts, discoverPlatformCandidates, classifyLink, searchSongPresets };
