@@ -15,7 +15,7 @@ const SUGGESTIONS = ['Those Eyes', 'Memory Reboot', 'Merry Christmas', 'Another 
 type Discovery = {
   song: string; hashtags: string[]; queried: string[];
   platformCapabilities?: Array<{ id: string; label: string; search: string; scan: string; level: 'deep' | 'partial' | 'metadata'; searchStatus: 'unavailable' | 'results' | 'no-results'; scanStatus?: 'failed' | 'scanned' | 'candidate-only' | 'no-candidate' }>;
-  sources: Array<{ title: string; url: string; description: string; platform: string }>;
+  sources: Array<{ title: string; url: string; description: string; platform: string; platformId?: string; author?: string; cover?: string; discoverySource?: string }>;
   videos: Array<{ title: string; url: string; platform: string; author?: string; cover?: string; stats?: { views?: number; likes?: number; comments?: number }; comments: number; replies: number; presetCount: number; message?: string; evidence?: string[] }>;
   presetLinks: Array<{ url: string; type?: string; title?: string; password?: string; size?: string; ratio?: string; sourceUrl?: string; platform?: string }>;
   channelLinks: Array<{ url: string; label: string; sourceUrl: string; platform: string }>;
@@ -25,6 +25,47 @@ type Discovery = {
   counts: { sources: number; candidates?: number; scanned?: number; scanFailed?: number; videos: number; presets: number; comments: number; replies: number; channels: number };
 };
 type Tab = 'videos' | 'presets' | 'links';
+type SearchProgress = { stage: 'discover' | 'scan'; done: number; total: number; current: string };
+type Candidate = { title: string; url: string; description: string; platform: string; platformId: Platform; author?: string; cover?: string; discoverySource?: string };
+async function requestStage(body: Record<string, unknown>, timeout = 18000, retries = 2): Promise<any> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch('/api/amfinder-song-search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeout),
+      });
+      const raw = await response.text();
+      let payload: any;
+      try { payload = JSON.parse(raw); } catch { throw new Error(response.status === 504 ? 'Server kehabisan waktu untuk tahap ini.' : 'Respons server tidak bisa dibaca.'); }
+      if (!response.ok || !payload?.success) throw new Error(payload?.error || `HTTP ${response.status}`);
+      return payload;
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) await new Promise((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Permintaan gagal setelah dicoba ulang.');
+}
+function candidateScore(candidate: Candidate, song: string): number {
+  const text = [candidate.title, candidate.description, candidate.author].join(' ').toLowerCase();
+  const words = song.toLowerCase().split(/\\s+/).filter((word) => word.length > 2);
+  const matched = words.filter((word) => text.includes(word)).length;
+  const preset = ['alight motion', 'alightmotion', 'preset', 'xml', 'am edit', 'amedit', 'velocity', 'shake', 'transition'];
+  return (words.length ? matched / words.length : 0) * 5 + preset.filter((word) => text.includes(word)).length * 0.45;
+}
+function classifyResultLink(value: string): string {
+  try {
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, '');
+    if (host === 'whatsapp.com' || host.endsWith('.whatsapp.com') || host === 'wa.me') return 'WhatsApp';
+    if (/alight\\.link|alightcreative\\.com|alightmotion\\.com/.test(host)) return 'Alight Motion';
+    if (/drive\\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/.test(host)) return 'File / XML';
+    if (/s\\.id|bit\\.ly|tinyurl|cutt\\.ly|t\\.co|rb\\.gy|linktr\\.ee|heylink|beacons\\.ai|taplink/.test(host)) return 'Shortlink / Bio';
+  } catch {}
+  return 'Tautan lain';
+}
 function getVideoEmbedUrl(value: string): string | null {
   try {
     const url = new URL(value);
@@ -49,26 +90,219 @@ export default function AmSongDiscovery() {
   const [tab, setTab] = useState<Tab>('videos');
   const [copied, setCopied] = useState('');
   const [activeVideo, setActiveVideo] = useState('');
+  const [progress, setProgress] = useState<SearchProgress | null>(null);
 
   async function copyLink(url: string) {
     try { await navigator.clipboard.writeText(url); setCopied(url); window.setTimeout(() => setCopied(''), 1600); }
     catch { setError('Browser tidak mengizinkan salin otomatis. Tekan lama tautan untuk menyalinnya.'); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setData(null);
-    if (song.trim().length < 2) { setError('Masukkan nama lagu minimal 2 karakter.'); return; }
-    if (!platforms.length) { setError('Pilih minimal satu platform.'); return; }
+    event.preventDefault();
+    setError('');
+    setData(null);
+    if (song.trim().length < 2) { setError('Masukkan minimal dua karakter.'); return; }
+    if (!platforms.length) { setError('Pilih setidaknya satu sumber.'); return; }
+
+    const query = song.trim();
+    const rounds = [0, 1, 2, 3, 4];
+    const tasks = platforms.flatMap((platform) => rounds.map((round) => ({ platform, round })));
+    const candidates = new Map<string, Candidate>();
+    const providerErrors = new Map<Platform, string[]>();
+    const capabilities = new Map<Platform, any>();
+    const scanFailures: Array<{ url: string; platform: string; error: string }> = [];
+    const scanResults: Array<{ source: Candidate; payload: any }> = [];
+    let hashtags: string[] = [];
+    let done = 0;
+
     setLoading(true);
+    setProgress({ stage: 'discover', done: 0, total: tasks.length, current: 'Menyiapkan pencarian lagu dan 68 hashtag.' });
+
     try {
-      const response = await fetch('/api/amfinder-song-search', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ song: song.trim(), platforms }) });
-      const raw = await response.text();
-      let payload: { success?: boolean; data?: Discovery; error?: string };
-      try { payload = JSON.parse(raw); } catch { throw new Error(response.status === 504 ? 'Pencarian melewati batas waktu server. Coba kurangi platform.' : 'Respons server tidak dapat dibaca.'); }
-      if (!response.ok || !payload?.success || !payload?.data) throw new Error(payload?.error || 'Pencarian lagu gagal.');
-      setData(payload.data);
-      setTab(payload.data.videos.length ? 'videos' : payload.data.presetLinks.length ? 'presets' : 'links');
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Pencarian gagal.'); }
-    finally { setLoading(false); }
+      const queue = [...tasks];
+      await Promise.all(Array.from({ length: 2 }, async () => {
+        while (queue.length) {
+          const task = queue.shift();
+          if (!task) break;
+          const label = PLATFORMS.find((item) => item.id === task.platform)?.label || task.platform;
+          setProgress({ stage: 'discover', done, total: tasks.length, current: `${label} · ${task.round === 0 ? 'kata kunci lagu' : `hashtag ${task.round}/4`}` });
+          try {
+            const response = await requestStage({ action: 'discover', song: query, platform: task.platform, round: task.round });
+            if (Array.isArray(response.hashtags)) hashtags = response.hashtags;
+            if (response.capability) capabilities.set(task.platform, response.capability);
+            for (const item of (Array.isArray(response.items) ? response.items : [])) {
+              if (!item?.url || !/^https?:\\/\\//i.test(item.url)) continue;
+              const candidate: Candidate = {
+                title: String(item.title || query).slice(0, 240),
+                url: String(item.url),
+                description: String(item.description || '').slice(0, 1800),
+                platform: String(item.platform || label),
+                platformId: task.platform,
+                author: item.author ? String(item.author) : undefined,
+                cover: item.cover ? String(item.cover) : undefined,
+                discoverySource: item.discoverySource ? String(item.discoverySource) : undefined,
+              };
+              candidates.set(candidate.url, candidate);
+            }
+            if (Array.isArray(response.providerErrors) && response.providerErrors.length) {
+              providerErrors.set(task.platform, [...new Set([...(providerErrors.get(task.platform) || []), ...response.providerErrors.map(String)])]);
+            }
+          } catch (cause) {
+            const message = cause instanceof Error ? cause.message : 'Sumber tidak merespons.';
+            providerErrors.set(task.platform, [...new Set([...(providerErrors.get(task.platform) || []), message])]);
+          } finally {
+            done += 1;
+            setProgress({ stage: 'discover', done, total: tasks.length, current: `${label} · tahap ${task.round + 1}/5 selesai` });
+          }
+        }
+      }));
+
+      const sources = [...candidates.values()].sort((a, b) => candidateScore(b, query) - candidateScore(a, query));
+      const scanLimit = Math.min(36, Math.max(12, platforms.length * 3));
+      const scanCandidates: Candidate[] = [];
+      const perPlatform = new Map<Platform, Candidate[]>();
+      for (const platform of platforms) perPlatform.set(platform, sources.filter((item) => item.platformId === platform));
+      const maxPerPlatform = Math.min(8, Math.max(3, Math.ceil(scanLimit / platforms.length)));
+      for (let index = 0; scanCandidates.length < scanLimit; index++) {
+        let added = false;
+        for (const platform of platforms) {
+          const candidate = perPlatform.get(platform)?.[index];
+          if (candidate && index < maxPerPlatform) {
+            scanCandidates.push(candidate);
+            added = true;
+          }
+          if (scanCandidates.length >= scanLimit) break;
+        }
+        if (!added) break;
+      }
+
+      const scanTasks = [...scanCandidates];
+      const discoveryDone = done;
+      setProgress({ stage: 'scan', done: 0, total: scanTasks.length, current: scanTasks.length ? 'Memeriksa deskripsi, komentar publik, dan tautan.' : 'Tidak ada kandidat untuk dipindai.' });
+      let scanned = 0;
+      await Promise.all(Array.from({ length: 2 }, async () => {
+        while (scanTasks.length) {
+          const source = scanTasks.shift();
+          if (!source) break;
+          let lastError = 'Sumber gagal dipindai.';
+          let complete = false;
+          for (let attempt = 0; attempt < 2 && !complete; attempt++) {
+            try {
+              const response = await requestStage({ action: 'scan', song: query, url: source.url }, 42000, 0);
+              if (!response.result) throw new Error(response.error || 'Metadata sumber tidak tersedia.');
+              scanResults.push({ source, payload: response });
+              complete = true;
+            } catch (cause) {
+              lastError = cause instanceof Error ? cause.message : lastError;
+              if (attempt === 0) await new Promise((resolve) => window.setTimeout(resolve, 600));
+            }
+          }
+          if (!complete) scanFailures.push({ url: source.url, platform: source.platform, error: lastError });
+          scanned += 1;
+          setProgress({ stage: 'scan', done: scanned, total: scanTasks.length + scanned, current: `${source.platform} · ${scanned} dari ${scanCandidates.length} sumber diperiksa` });
+        }
+      }));
+
+      const presetMap = new Map<string, any>();
+      const linkMap = new Map<string, any>();
+      const videos: Discovery['videos'] = [];
+      for (const entry of scanResults) {
+        const { source, payload } = entry;
+        const result = payload.result || {};
+        const evidence = [...new Set([
+          ...(Array.isArray(payload.evidenceHashtags) ? payload.evidenceHashtags : []),
+          ...(Array.isArray(result.presetHashtags) ? result.presetHashtags : []),
+        ])];
+        const presetLinks = Array.isArray(result.presetLinks) ? result.presetLinks : [];
+        const presetEvidence = Boolean(payload.presetEvidence || presetLinks.length || evidence.length);
+        if (presetEvidence) videos.push({
+          title: result.video?.title || source.title,
+          url: result.videoUrl || source.url,
+          platform: source.platform,
+          author: result.author || source.author || '',
+          cover: result.video?.cover || source.cover || '',
+          duration: result.video?.duration || 0,
+          stats: result.video?.stats || {},
+          comments: result.scan?.comments || 0,
+          replies: result.scan?.replies || 0,
+          presetCount: presetLinks.length,
+          evidence,
+          message: result.message || '',
+        });
+        for (const preset of presetLinks) {
+          if (preset?.url && !presetMap.has(preset.url)) presetMap.set(preset.url, { ...preset, sourceUrl: source.url, platform: source.platform });
+        }
+        for (const link of (Array.isArray(result.otherLinks) ? result.otherLinks : [])) {
+          if (!link?.url || linkMap.has(link.url)) continue;
+          linkMap.set(link.url, { url: link.url, label: classifyResultLink(link.url), sourceUrl: source.url, platform: source.platform });
+        }
+      }
+      for (const source of sources) {
+        const found = (source.title + ' ' + source.description).match(/https?:\\/\\/[^\\s<>"']+/gi) || [];
+        for (const url of found) {
+          if (/alight\\.link|alightcreative\\.com|alightmotion\\.com|drive\\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/i.test(url) && !presetMap.has(url)) {
+            presetMap.set(url, { url, type: /alight\\.link|alightcreative|alightmotion/i.test(url) ? '5mb' : 'xml', title: 'Preset Alight Motion', sourceUrl: source.url, platform: source.platform });
+          }
+          const label = classifyResultLink(url);
+          if ((label === 'WhatsApp' || label === 'Shortlink / Bio') && !linkMap.has(url)) linkMap.set(url, { url, label, sourceUrl: source.url, platform: source.platform });
+        }
+      }
+
+      const links = [...linkMap.values()];
+      const channelLinks = links.filter((item) => item.label === 'WhatsApp');
+      const otherLinks = links.filter((item) => item.label !== 'WhatsApp');
+      const platformCapabilities = platforms.map((platform) => {
+        const label = PLATFORMS.find((item) => item.id === platform)?.label || platform;
+        const platformSources = sources.filter((item) => item.platformId === platform);
+        const platformScans = scanResults.filter((item) => item.source.platformId === platform);
+        const platformFailures = scanFailures.filter((item) => item.platform === label);
+        const errors = providerErrors.get(platform) || [];
+        const capability = capabilities.get(platform) || { search: 'Indeks web publik', scan: 'Metadata publik; akses dapat berbeda', level: 'partial' };
+        return {
+          id: platform, label, ...capability,
+          search: capability.search + (errors.length ? ' · ' + errors.slice(0, 2).join('; ').slice(0, 150) : ''),
+          searchStatus: platformSources.length ? 'results' : errors.length ? 'unavailable' : 'no-results',
+          scanStatus: platformScans.length ? platformFailures.length ? 'failed' : 'scanned' : platformSources.length ? 'candidate-only' : 'no-candidate',
+        };
+      });
+      const warnings = [
+        ...[...providerErrors.entries()].map(([platform, errors]) => `${PLATFORMS.find((item) => item.id === platform)?.label || platform}: ${errors.join('; ')}`),
+        ...scanFailures.slice(0, 10).map((failure) => `${failure.platform}: ${failure.error}`),
+        'Pencarian berjalan dalam 5 tahap per platform: kata kunci lagu lalu 4 kelompok yang mencakup seluruh 68 hashtag.',
+        'Konten privat, komentar yang dibatasi, dan hasil yang tidak diindeks platform tidak dapat dijamin terbaca.',
+      ];
+      const data: Discovery = {
+        song: query,
+        hashtags: hashtags.length ? hashtags : [],
+        queried: platforms.map((platform) => PLATFORMS.find((item) => item.id === platform)?.label || platform),
+        platformCapabilities,
+        sources,
+        videos,
+        presetLinks: [...presetMap.values()],
+        channelLinks,
+        otherLinks,
+        warnings,
+        scan: { candidates: scanCandidates.length, attempted: scanResults.length + scanFailures.length, failed: scanFailures.length, failures: scanFailures },
+        counts: {
+          sources: sources.length,
+          candidates: scanCandidates.length,
+          scanned: scanResults.length,
+          scanFailed: scanFailures.length,
+          videos: videos.length,
+          presets: presetMap.size,
+          comments: videos.reduce((sum, video) => sum + (video.comments || 0), 0),
+          replies: videos.reduce((sum, video) => sum + (video.replies || 0), 0),
+          channels: channelLinks.length,
+        },
+      };
+      if (!sources.length && !providerErrors.size) setError('Belum ada hasil publik yang cocok. Coba judul lain atau aktifkan sumber tambahan.');
+      setData(data);
+      setTab(videos.length ? 'videos' : presetMap.size ? 'presets' : 'links');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Pencarian tidak selesai.');
+    } finally {
+      setLoading(false);
+      setProgress(null);
+    }
   }
 
   const links = data ? [...data.channelLinks, ...data.otherLinks] : [];
