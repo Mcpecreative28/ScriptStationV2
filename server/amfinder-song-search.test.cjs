@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -10,6 +10,16 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
   assert.ok(result.tags.includes("#alightmotionpreset"));
   assert.ok(result.tags.includes("#editorindonesia"));
   assert.ok(!result.tags.includes("#thoseeyes"));
+});
+
+test("splits all preset hashtags into four bounded discovery rounds", () => {
+  const groups = buildHashtagDiscoveryQueries("tiktok");
+  assert.equal(groups.length, 4);
+  const discovered = groups.flatMap((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].map((match) => "#" + match[1]));
+  assert.equal(discovered.length, PRESET_HASHTAGS.length);
+  assert.deepEqual(discovered, PRESET_HASHTAGS);
+  assert.ok(groups.every((query) => query.includes("site:tiktok.com")));
+  assert.throws(() => buildHashtagDiscoveryQueries("unknown"), /Platform tidak didukung/);
 });
 
 test("query combines song name and platform scope without restrictive hashtag expansion", () => {
