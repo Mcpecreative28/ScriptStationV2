@@ -331,7 +331,7 @@ export default function AmSongDiscovery() {
           <summary className="cursor-pointer text-[11px] font-medium text-zinc-400">Platform lainnya ({PLATFORMS.length - PRIMARY_PLATFORMS.size})</summary>
           <div className="mt-3 flex flex-wrap gap-2">{PLATFORMS.filter((platform) => !PRIMARY_PLATFORMS.has(platform.id)).map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={"inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium " + (active ? "border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]" : "border-white/10 bg-white/[.02] text-zinc-500")}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
         </details>
-        <p className="mt-3 text-[10px] leading-5 text-zinc-500">Setiap sumber diproses dalam 5 tahap: pencarian judul lagu, lalu 4 kelompok yang mencakup 68 hashtag preset. Kegagalan satu sumber tidak membatalkan sumber lainnya. Konten privat dan halaman yang meminta login tidak dipaksa untuk dibuka.</p>
+        <p className="mt-3 text-[10px] leading-5 text-zinc-500">Pencarian dibuat bertahap: TikTok memeriksa halaman hashtag satu per satu dalam batch kecil, sedangkan sumber lain memakai kelompok kueri. Kegagalan satu sumber tidak menghentikan antrean. Konten privat dan halaman yang meminta login tidak dipaksa untuk dibuka.</p>
       </div>
     </form>
     {loading && <div className="am-run-progress" aria-live="polite">
