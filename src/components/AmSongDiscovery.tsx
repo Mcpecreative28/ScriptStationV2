@@ -60,9 +60,9 @@ function classifyResultLink(value: string): string {
   try {
     const host = new URL(value).hostname.toLowerCase().replace(/^www\./, '');
     if (host === 'whatsapp.com' || host.endsWith('.whatsapp.com') || host === 'wa.me') return 'WhatsApp';
-    if (/alight\.link|alightcreative\\.com|alightmotion\\.com/.test(host)) return 'Alight Motion';
-    if (/drive\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/.test(host)) return 'File / XML';
-    if (/s\.id|bit\\.ly|tinyurl|cutt\\.ly|t\\.co|rb\\.gy|linktr\\.ee|heylink|beacons\\.ai|taplink/.test(host)) return 'Shortlink / Bio';
+    if (/alight\.link|alightcreative\.com|alightmotion\.com/.test(host)) return 'Alight Motion';
+    if (/drive\.google|mediafire|sfile\.mobi|mega\.nz|dropbox|pixeldrain|gofile|catbox|we\.tl|1drv\.ms|onedrive/.test(host)) return 'File / XML';
+    if (/s\.id|bit\.ly|tinyurl|cutt\.ly|t\.co|rb\.gy|linktr\.ee|heylink|beacons\.ai|taplink/.test(host)) return 'Shortlink / Bio';
   } catch {}
   return 'Tautan lain';
 }
@@ -237,7 +237,7 @@ export default function AmSongDiscovery() {
       for (const source of sources) {
         const found = (source.title + ' ' + source.description).match(/https?:\/\/[^\s<>"']+/gi) || [];
         for (const url of found) {
-          if (/alight\.link|alightcreative\\.com|alightmotion\\.com|drive\\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/i.test(url) && !presetMap.has(url)) {
+          if (/alight\.link|alightcreative\.com|alightmotion\.com|drive\.google|mediafire|sfile\.mobi|mega\.nz|dropbox|pixeldrain|gofile|catbox|we\.tl|1drv\.ms|onedrive/i.test(url) && !presetMap.has(url)) {
             presetMap.set(url, { url, type: /alight\.link|alightcreative|alightmotion/i.test(url) ? '5mb' : 'xml', title: 'Preset Alight Motion', sourceUrl: source.url, platform: source.platform });
           }
           const label = classifyResultLink(url);
