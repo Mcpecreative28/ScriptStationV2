@@ -117,6 +117,13 @@ function buildHashtagDiscoveryQueries(platform) {
   return groups;
 }
 
+function normalizeNativeSearchQuery(query, platform) {
+  let value = String(query || "").replace(/\\bsite:[^\\s)]+/gi, " ").replace(/[()"]/g, " ").trim();
+  if (platform === "youtube") value = value.replace(/\\s+OR\\s+/gi, " | ");
+  else value = value.replace(/\\s+OR\\s+/gi, " ");
+  return value.replace(/\\s+/g, " ").trim().slice(0, 450);
+}
+
 function scoreCandidateRelevance(candidate, song, platform) {
   const text = [candidate?.title, candidate?.description, candidate?.author].filter(Boolean).join(" ").toLowerCase();
   const { words } = normalizeSearchTerms(song);
@@ -188,6 +195,7 @@ async function searchYouTubeVideos(query) {
   } catch (error) {
     officialError = error instanceof Error ? error.message : String(error);
   }
+  const nativeQuery = normalizeNativeSearchQuery(query, "youtube") || query;
   const clients = [
     { name: "WEB", id: "1", version: "2.20241202.00.00", client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } },
     { name: "ANDROID", id: "3", version: "19.09.37", client: { clientName: "ANDROID", clientVersion: "19.09.37", androidSdkVersion: 30, hl: "id", gl: "ID" } },
@@ -204,7 +212,7 @@ async function searchYouTubeVideos(query) {
         "X-Youtube-Client-Name": client.id,
         "X-Youtube-Client-Version": client.version,
       },
-      body: JSON.stringify({ context: { client: client.client }, query }),
+      body: JSON.stringify({ context: { client: client.client }, query: nativeQuery }),
       signal: AbortSignal.timeout(5500),
     });
     if (!response.ok) throw new Error(client.name + " HTTP " + response.status);
@@ -489,7 +497,7 @@ async function discoverPlatformCandidates(song, platform, round = 0) {
   if (!queries.length) return [];
   const directSearch = platform === "youtube" ? searchYouTubeVideos : platform === "tiktok" ? searchTikTokVideos : platform === "bluesky" ? searchBlueskyPosts : null;
   const [direct, indexed, remote] = await Promise.all([
-    Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(query)) : []),
+    Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(normalizeNativeSearchQuery(query, platform))) : []),
     searchBingCandidates(song, platform, round > 0 ? queries[0] : undefined).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
     round === 0 ? searchRemoteScraperCandidates(song, platform) : Promise.resolve({ items: [], error: "" }),
   ]);
@@ -800,4 +808,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeDataApi, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, fetchBingRssSearch, fetchDuckDuckGoSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, normalizeNativeSearchQuery, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeDataApi, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, fetchBingRssSearch, fetchDuckDuckGoSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
