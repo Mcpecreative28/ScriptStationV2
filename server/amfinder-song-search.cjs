@@ -118,10 +118,10 @@ function buildHashtagDiscoveryQueries(platform) {
 }
 
 function normalizeNativeSearchQuery(query, platform) {
-  let value = String(query || "").replace(/\\bsite:[^\\s)]+/gi, " ").replace(/[()"]/g, " ").trim();
-  if (platform === "youtube") value = value.replace(/\\s+OR\\s+/gi, " | ");
+  let value = String(query || "").replace(/\bsite:[^\s)]+/gi, " ").replace(/[()"]/g, " ").trim();
+  if (platform === "youtube") value = value.replace(/\s+OR\s+/gi, " | ");
   else value = value.replace(/\\s+OR\\s+/gi, " ");
-  return value.replace(/\\s+/g, " ").trim().slice(0, 450);
+  return value.replace(/\s+/g, " ").trim().slice(0, 450);
 }
 
 function scoreCandidateRelevance(candidate, song, platform) {
