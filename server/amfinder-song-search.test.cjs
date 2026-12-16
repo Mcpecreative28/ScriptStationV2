@@ -12,13 +12,17 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
   assert.ok(!result.tags.includes("#thoseeyes"));
 });
 
-test("splits all preset hashtags into four bounded discovery rounds", () => {
-  const groups = buildHashtagDiscoveryQueries("tiktok");
-  assert.equal(groups.length, 4);
-  const discovered = groups.flatMap((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].map((match) => "#" + match[1]));
+test("splits all preset hashtags into small platform-specific discovery rounds", () => {
+  const tiktokGroups = buildHashtagDiscoveryQueries("tiktok");
+  const youtubeGroups = buildHashtagDiscoveryQueries("youtube");
+  assert.equal(tiktokGroups.length, 17);
+  assert.ok(tiktokGroups.every((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].length <= 4));
+  assert.equal(youtubeGroups.length, 4);
+  assert.ok(youtubeGroups.every((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].length <= 17));
+  const discovered = tiktokGroups.flatMap((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].map((match) => "#" + match[1]));
   assert.equal(discovered.length, PRESET_HASHTAGS.length);
   assert.deepEqual(discovered, PRESET_HASHTAGS);
-  assert.ok(groups.every((query) => query.includes("site:tiktok.com")));
+  assert.ok(tiktokGroups.every((query) => query.includes("site:tiktok.com")));
   assert.throws(() => buildHashtagDiscoveryQueries("unknown"), /Platform tidak didukung/);
 });
 
@@ -129,6 +133,14 @@ test("parses TikTok public search hydration data into video candidates", () => {
   assert.equal(videos.length, 1);
   assert.match(videos[0].url, /@preset\.creator\/video\/7351234567890123456$/);
   assert.match(videos[0].description, /#alightmotionpreset/);
+});
+
+test("extracts absolute video anchors from logged-out TikTok hashtag pages", () => {
+  const html = '<a href="https://www.tiktok.com/@presetmaker/video/7345678901234567890">Preset video</a>';
+  const videos = collectTikTokVideosFromHtml(html, "#presetalightmotion");
+  assert.equal(videos.length, 1);
+  assert.equal(videos[0].url, "https://www.tiktok.com/@presetmaker/video/7345678901234567890");
+  assert.equal(videos[0].platformId, "tiktok");
 });
 
 test("parses TikTok public search HTML when hydration JSON is present", () => {

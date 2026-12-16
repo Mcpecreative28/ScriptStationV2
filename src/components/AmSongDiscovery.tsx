@@ -104,8 +104,15 @@ export default function AmSongDiscovery() {
     if (!platforms.length) { setError('Pilih setidaknya satu sumber.'); return; }
 
     const query = song.trim();
-    const rounds = [0, 1, 2, 3, 4];
-    const tasks = rounds.flatMap((round) => platforms.map((platform) => ({ platform, round })));
+    const stageCounts = new Map<Platform, number>(platforms.map((platform) => [platform, platform === 'tiktok' ? 17 : 4]));
+    const maxRound = Math.max(...stageCounts.values(), 0);
+    const tasks: Array<{ platform: Platform; round: number; roundCount: number }> = [];
+    for (let round = 0; round <= maxRound; round++) {
+      for (const platform of platforms) {
+        const roundCount = stageCounts.get(platform) || 4;
+        if (round <= roundCount) tasks.push({ platform, round, roundCount });
+      }
+    }
     const candidates = new Map<string, Candidate>();
     const providerErrors = new Map<Platform, string[]>();
     const capabilities = new Map<Platform, any>();
@@ -115,7 +122,7 @@ export default function AmSongDiscovery() {
     let done = 0;
 
     setLoading(true);
-    setProgress({ stage: 'discover', done: 0, total: tasks.length, current: 'Menyiapkan pencarian lagu dan 68 hashtag.' });
+    setProgress({ stage: 'discover', done: 0, total: tasks.length, current: 'Menyiapkan 68 hashtag dalam kelompok kecil.' });
 
     try {
       const queue = [...tasks];
@@ -124,7 +131,7 @@ export default function AmSongDiscovery() {
           const task = queue.shift();
           if (!task) break;
           const label = PLATFORMS.find((item) => item.id === task.platform)?.label || task.platform;
-          setProgress({ stage: 'discover', done, total: tasks.length, current: `${label} · ${task.round === 0 ? 'kata kunci lagu' : `hashtag ${task.round}/4`}` });
+          setProgress({ stage: 'discover', done, total: tasks.length, current: `${label} · ${task.round === 0 ? 'kata kunci lagu' : `hashtag ${task.round}/${task.roundCount}`}` });
           try {
             const response = await requestStage({ action: 'discover', song: query, platform: task.platform, round: task.round });
             if (Array.isArray(response.hashtags)) hashtags = response.hashtags;
@@ -151,7 +158,7 @@ export default function AmSongDiscovery() {
             providerErrors.set(task.platform, [...new Set([...(providerErrors.get(task.platform) || []), message])]);
           } finally {
             done += 1;
-            setProgress({ stage: 'discover', done, total: tasks.length, current: `${label} · tahap ${task.round + 1}/5 selesai` });
+            setProgress({ stage: 'discover', done, total: tasks.length, current: `${label} · tahap ${task.round + 1}/${task.roundCount + 1} selesai` });
           }
         }
       }));
@@ -265,7 +272,7 @@ export default function AmSongDiscovery() {
       const warnings = [
         ...[...providerErrors.entries()].map(([platform, errors]) => `${PLATFORMS.find((item) => item.id === platform)?.label || platform}: ${errors.join('; ')}`),
         ...scanFailures.slice(0, 10).map((failure) => `${failure.platform}: ${failure.error}`),
-        'Pencarian berjalan dalam 5 tahap per platform: kata kunci lagu lalu 4 kelompok yang mencakup seluruh 68 hashtag.',
+        'Semua 68 hashtag diproses bertahap: TikTok memakai 17 batch berisi 4 halaman hashtag; platform lain memakai 4 batch pencarian indeks.',
         'Konten privat, komentar yang dibatasi, dan hasil yang tidak diindeks platform tidak dapat dijamin terbaca.',
       ];
       const data: Discovery = {
@@ -324,7 +331,7 @@ export default function AmSongDiscovery() {
           <summary className="cursor-pointer text-[11px] font-medium text-zinc-400">Platform lainnya ({PLATFORMS.length - PRIMARY_PLATFORMS.size})</summary>
           <div className="mt-3 flex flex-wrap gap-2">{PLATFORMS.filter((platform) => !PRIMARY_PLATFORMS.has(platform.id)).map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={"inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium " + (active ? "border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]" : "border-white/10 bg-white/[.02] text-zinc-500")}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
         </details>
-        <p className="mt-3 text-[10px] leading-5 text-zinc-500">Setiap sumber diproses dalam 5 tahap: pencarian judul lagu, lalu 4 kelompok yang mencakup 68 hashtag preset. Kegagalan satu sumber tidak membatalkan sumber lainnya. Konten privat dan halaman yang meminta login tidak dipaksa untuk dibuka.</p>
+        <p className="mt-3 text-[10px] leading-5 text-zinc-500">Pencarian dibuat bertahap: TikTok memeriksa halaman hashtag satu per satu dalam batch kecil, sedangkan sumber lain memakai kelompok kueri. Kegagalan satu sumber tidak menghentikan antrean. Konten privat dan halaman yang meminta login tidak dipaksa untuk dibuka.</p>
       </div>
     </form>
     {loading && <div className="am-run-progress" aria-live="polite">

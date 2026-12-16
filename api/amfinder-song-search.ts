@@ -11,6 +11,7 @@ const {
   PLATFORM_HOSTS,
   PLATFORM_CAPABILITIES,
   buildSongHashtags,
+  buildHashtagDiscoveryQueries,
   containsPresetHashtag,
 } = require('../server/amfinder-song-search.cjs') as {
   searchSongPresets: (song: string, platforms: string[], scanVideo: typeof findAmPresets) => Promise<Record<string, any>>;
@@ -18,6 +19,7 @@ const {
   PLATFORM_HOSTS: Record<string, string[]>;
   PLATFORM_CAPABILITIES: Record<string, { search: string; scan: string; level: 'deep' | 'partial' | 'metadata' }>;
   buildSongHashtags: (song: string) => { compact: string; tags: string[] };
+  buildHashtagDiscoveryQueries: (platform: string) => string[];
   containsPresetHashtag: (value: string) => boolean;
 };
 export default async function handler(req: any, res: any) {
@@ -44,7 +46,8 @@ export default async function handler(req: any, res: any) {
       if (!Object.prototype.hasOwnProperty.call(PLATFORM_HOSTS, platform)) {
         return res.status(400).json({ success: false, error: 'Platform tidak didukung.' });
       }
-      if (round < 0 || round > 4) {
+      const roundCount = buildHashtagDiscoveryQueries(platform).length;
+      if (round < 0 || round > roundCount) {
         return res.status(400).json({ success: false, error: 'Tahap pencarian tidak valid.' });
       }
       const items = await discoverPlatformCandidates(song, platform, round);
@@ -53,6 +56,7 @@ export default async function handler(req: any, res: any) {
         stage: 'discover',
         platform,
         round,
+        roundCount,
         items,
         providerErrors: Array.isArray((items as any).providerErrors) ? (items as any).providerErrors : [],
         capability: PLATFORM_CAPABILITIES[platform],
