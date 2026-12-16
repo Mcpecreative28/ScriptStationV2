@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeDataApi, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -75,6 +75,16 @@ test("RSS discovery keeps candidates even before preset verification", () => {
   assert.ok(results.some((item) => /456$/.test(item.url)));
 });
 
+
+test("official YouTube API adapter stays disabled when no server key is configured", async () => {
+  const previous = process.env.YOUTUBE_API_KEY;
+  delete process.env.YOUTUBE_API_KEY;
+  try {
+    assert.deepEqual(await searchYouTubeDataApi("Those Eyes Alight Motion preset"), []);
+  } finally {
+    if (previous !== undefined) process.env.YOUTUBE_API_KEY = previous;
+  }
+});
 
 test("parses public YouTube Innertube video search renderers", () => {
   const payload = {
