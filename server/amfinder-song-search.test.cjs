@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, normalizeNativeSearchQuery, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeDataApi, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -10,6 +10,22 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
   assert.ok(result.tags.includes("#alightmotionpreset"));
   assert.ok(result.tags.includes("#editorindonesia"));
   assert.ok(!result.tags.includes("#thoseeyes"));
+});
+
+test("splits all preset hashtags into four bounded discovery rounds", () => {
+  const groups = buildHashtagDiscoveryQueries("tiktok");
+  assert.equal(groups.length, 4);
+  const discovered = groups.flatMap((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].map((match) => "#" + match[1]));
+  assert.equal(discovered.length, PRESET_HASHTAGS.length);
+  assert.deepEqual(discovered, PRESET_HASHTAGS);
+  assert.ok(groups.every((query) => query.includes("site:tiktok.com")));
+  assert.throws(() => buildHashtagDiscoveryQueries("unknown"), /Platform tidak didukung/);
+});
+
+test("normalizes batched hashtag queries for native platform search", () => {
+  const query = '(site:tiktok.com) ("#alightmotion" OR "#presetam" OR "#xml")';
+  assert.equal(normalizeNativeSearchQuery(query, "tiktok"), "#alightmotion #presetam #xml");
+  assert.equal(normalizeNativeSearchQuery(query, "youtube"), "#alightmotion | #presetam | #xml");
 });
 
 test("query combines song name and platform scope without restrictive hashtag expansion", () => {
@@ -65,6 +81,16 @@ test("RSS discovery keeps candidates even before preset verification", () => {
   assert.ok(results.some((item) => /456$/.test(item.url)));
 });
 
+
+test("official YouTube API adapter stays disabled when no server key is configured", async () => {
+  const previous = process.env.YOUTUBE_API_KEY;
+  delete process.env.YOUTUBE_API_KEY;
+  try {
+    assert.deepEqual(await searchYouTubeDataApi("Those Eyes Alight Motion preset"), []);
+  } finally {
+    if (previous !== undefined) process.env.YOUTUBE_API_KEY = previous;
+  }
+});
 
 test("parses public YouTube Innertube video search renderers", () => {
   const payload = {
