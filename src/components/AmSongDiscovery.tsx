@@ -10,7 +10,7 @@ const PLATFORMS: { id: Platform; label: string; group: string }[] = [
   { id: 'snapchat', label: 'Snapchat', group: 'Video' }, { id: 'kwai', label: 'Kwai', group: 'Video' },
   { id: 'twitch', label: 'Twitch', group: 'Video' }, { id: 'vimeo', label: 'Vimeo', group: 'Video' },
 ];
-const PRIMARY_PLATFORMS = new Set<Platform>(['tiktok', 'youtube', 'instagram', 'facebook', 'x', 'threads']);
+const PRIMARY_PLATFORMS = new Set<Platform>(['tiktok', 'youtube']);
 const SUGGESTIONS = ['Those Eyes', 'Memory Reboot', 'Merry Christmas', 'Another Love'];
 type Discovery = {
   song: string; hashtags: string[]; queried: string[];
@@ -42,7 +42,7 @@ const compact = (value?: number) => new Intl.NumberFormat('id-ID', { notation: '
 
 export default function AmSongDiscovery() {
   const [song, setSong] = useState('');
-  const [platforms, setPlatforms] = useState<Platform[]>(PLATFORMS.map((item) => item.id));
+  const [platforms, setPlatforms] = useState<Platform[]>(['tiktok', 'youtube']);
   const [data, setData] = useState<Discovery | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -88,10 +88,10 @@ export default function AmSongDiscovery() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2 text-xs font-semibold text-zinc-300"><SlidersHorizontal size={14} className="text-[#c6df75]"/> Platform sumber</span><div className="flex items-center gap-3 text-[10px]"><span className="text-zinc-500">{platforms.length}/{PLATFORMS.length} aktif</span><button type="button" onClick={() => setPlatforms(platforms.length === PLATFORMS.length ? [] : PLATFORMS.map((item) => item.id))} className="font-semibold text-[#c6df75]">{platforms.length === PLATFORMS.length ? 'Hapus semua' : 'Pilih semua'}</button></div></div>
         <div className="flex flex-wrap gap-2">{PLATFORMS.filter((platform) => PRIMARY_PLATFORMS.has(platform.id)).map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={"inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium " + (active ? "border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]" : "border-white/10 bg-white/[.02] text-zinc-500")}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
         <details className="mt-3 rounded-lg border border-white/[.06] px-3 py-2.5">
-          <summary className="cursor-pointer text-[11px] font-medium text-zinc-400">Platform lainnya (6)</summary>
+          <summary className="cursor-pointer text-[11px] font-medium text-zinc-400">Platform lainnya ({PLATFORMS.length - PRIMARY_PLATFORMS.size})</summary>
           <div className="mt-3 flex flex-wrap gap-2">{PLATFORMS.filter((platform) => !PRIMARY_PLATFORMS.has(platform.id)).map((platform) => { const active = platforms.includes(platform.id); return <button key={platform.id} type="button" aria-pressed={active} onClick={() => setPlatforms((current) => active ? current.filter((item) => item !== platform.id) : [...current, platform.id])} className={"inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium " + (active ? "border-[#c6df75]/35 bg-[#c6df75]/[.1] text-[#e1efb7]" : "border-white/10 bg-white/[.02] text-zinc-500")}>{active ? <Check size={12}/> : null}{platform.label}</button>; })}</div>
         </details>
-        <p className="mt-3 text-[10px] leading-5 text-zinc-600">TikTok, YouTube, dan Bluesky memakai pencarian langsung. Platform lain memanfaatkan indeks web publik. Kedalaman scan mengikuti data yang benar-benar dibuka platform; tidak ada bypass login, CAPTCHA, atau konten privat.</p>
+        <p className="mt-3 text-[10px] leading-5 text-zinc-600">TikTok dan YouTube menjadi sumber utama. Platform tambahan dapat diaktifkan sesuai kebutuhan; ketersediaan dan kedalaman scan mengikuti akses publik tiap platform. Tidak ada bypass login, CAPTCHA, atau konten privat.</p>
       </div>
     </form>
     {loading && <div aria-live="polite" className="border-t border-white/10 bg-[#c6df75]/[.035] px-4 py-4 sm:px-5"><div className="flex items-center gap-3"><span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#c6df75]/10"><LoaderCircle size={18} className="motion-safe:animate-spin text-[#c6df75]"/><span className="absolute inset-0 motion-safe:animate-ping rounded-xl border border-[#c6df75]/20"/></span><div><p className="text-xs font-semibold text-white">Sedang mencari di platform terpilih</p><p className="mt-1 text-[10px] text-zinc-500">Mengumpulkan video, memeriksa metadata, lalu mencari bukti preset.</p></div></div><div className="mt-4 grid grid-cols-3 gap-2" aria-hidden="true">{[0,1,2].map((item)=><div key={item} className="h-14 motion-safe:animate-pulse rounded-lg border border-white/[.06] bg-white/[.025]"/>)}</div><div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[.07]"><div className="h-full w-1/3 motion-safe:animate-pulse rounded-full bg-[#c6df75]"/></div></div>}
