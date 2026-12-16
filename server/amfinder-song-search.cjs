@@ -110,8 +110,9 @@ function buildHashtagDiscoveryQueries(platform) {
   if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
   const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
   const groups = [];
-  for (let index = 0; index < PRESET_HASHTAGS.length; index += 17) {
-    const tags = PRESET_HASHTAGS.slice(index, index + 17).map((tag) => '"' + tag + '"');
+  const batchSize = platform === "tiktok" ? 4 : 17;
+  for (let index = 0; index < PRESET_HASHTAGS.length; index += batchSize) {
+    const tags = PRESET_HASHTAGS.slice(index, index + batchSize).map((tag) => '"' + tag + '"');
     groups.push("(" + domains + ") (" + tags.join(" OR ") + ")");
   }
   return groups;
@@ -303,6 +304,41 @@ function collectTikWMVideos(payload, query) {
     return { title: title.slice(0, 240), description: title.slice(0, 900), url, platform: "TikTok", platformId: "tiktok", author: username ? "@" + username : "", cover: row?.cover || row?.origin_cover || row?.thumbnail || "", discoverySource: "TikWM public search" };
   }).filter(Boolean);
 }
+async function searchTikTokHashtagPage(tag) {
+  const cleanTag = String(tag || "").replace(/^#/, "").trim().toLowerCase();
+  if (!/^[a-z0-9_]{2,64}$/.test(cleanTag)) return [];
+  const url = "https://www.tiktok.com/tag/" + encodeURIComponent(cleanTag);
+  const response = await fetch(url, {
+    headers: { ...BROWSER_HEADERS, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", Referer: "https://www.tiktok.com/", "Upgrade-Insecure-Requests": "1", "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "same-origin" },
+    redirect: "follow",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error("TikTok hashtag page #" + cleanTag + " HTTP " + response.status);
+  const html = await response.text();
+  return collectTikTokVideosFromHtml(html, "#" + cleanTag).map((item) => ({
+    ...item,
+    title: item.title || "#" + cleanTag,
+    description: item.description || "Ditemukan dari halaman hashtag publik #" + cleanTag,
+    discoverySource: "TikTok public hashtag page",
+  }));
+}
+
+async function searchTikTokHashtagPages(tags) {
+  const queue = [...new Set((Array.isArray(tags) ? tags : []).map((tag) => String(tag).replace(/^#/, "")).filter(Boolean))];
+  const videos = [], errors = [];
+  await Promise.all(Array.from({ length: 2 }, async () => {
+    while (queue.length) {
+      const tag = queue.shift();
+      if (!tag) break;
+      try { videos.push(...await searchTikTokHashtagPage(tag)); }
+      catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
+    }
+  }));
+  const unique = [...new Map(videos.map((video) => [video.url, video])).values()];
+  unique.providerErrors = [...new Set(errors)];
+  return unique;
+}
+
 async function searchTikTokVideos(query) {
   const attempts = await Promise.allSettled([
     (async () => {
@@ -315,8 +351,13 @@ async function searchTikTokVideos(query) {
       return collectTikTokVideosFromHtml(await response.text(), query);
     })(),
     (async () => {
-      const url = "https://www.tikwm.com/api/feed/search?keywords=" + encodeURIComponent(query) + "&count=20";
-      const response = await fetch(url, { headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://www.tikwm.com/" }, signal: AbortSignal.timeout(6500) });
+      const url = "https://www.tikwm.com/api/feed/search";
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { ...BROWSER_HEADERS, Accept: "application/json", Referer: "https://www.tikwm.com/", "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ keywords: query, count: "20", cursor: "0", web: "1", hd: "1" }),
+        signal: AbortSignal.timeout(6500),
+      });
       if (!response.ok) throw new Error("TikWM public search HTTP " + response.status);
       const payload = await response.json();
       if (payload?.code !== 0 && payload?.code !== "0") throw new Error(payload?.msg || "TikWM search returned no data");
@@ -497,7 +538,9 @@ async function discoverPlatformCandidates(song, platform, round = 0) {
   if (!queries.length) return [];
   const directSearch = platform === "youtube" ? searchYouTubeVideos : platform === "tiktok" ? searchTikTokVideos : platform === "bluesky" ? searchBlueskyPosts : null;
   const [direct, indexed, remote] = await Promise.all([
-    Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(normalizeNativeSearchQuery(query, platform))) : []),
+    round > 0 && platform === "tiktok"
+      ? searchTikTokHashtagPages(queries[0].match(/#[a-z0-9_]+/gi) || []).then((value) => [{ status: "fulfilled", value }], (reason) => [{ status: "rejected", reason }])
+      : Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(normalizeNativeSearchQuery(query, platform))) : []),
     searchBingCandidates(song, platform, round > 0 ? queries[0] : undefined).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
     round === 0 ? searchRemoteScraperCandidates(song, platform) : Promise.resolve({ items: [], error: "" }),
   ]);
@@ -505,6 +548,7 @@ async function discoverPlatformCandidates(song, platform, round = 0) {
   const providerErrors = [...new Set([
     ...(remote.error ? [remote.error] : []),
     ...direct.filter((item) => item.status === "rejected").map((item) => item.reason?.message || "Direct search failed"),
+    ...direct.filter((item) => item.status === "fulfilled").flatMap((item) => item.value?.providerErrors || []),
     ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index failed"] : []),
     ...(indexed.status === "fulfilled" ? (indexed.value.providerErrors || []) : []),
   ])];
