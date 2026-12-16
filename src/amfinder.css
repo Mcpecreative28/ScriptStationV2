@@ -1,0 +1,127 @@
+/* AM Finder visual refresh — scoped to the finder route */
+.ss-amfinder-page {
+  position: relative;
+  isolation: isolate;
+  padding-top: clamp(6.5rem, 11vw, 8.5rem);
+  background:
+    radial-gradient(ellipse at 78% 0%, rgba(190, 220, 105, .105), transparent 34rem),
+    radial-gradient(ellipse at 4% 28%, rgba(72, 111, 82, .12), transparent 28rem),
+    #0a100d;
+}
+.ss-amfinder-page::before {
+  position: absolute; z-index: -1; inset: 0 0 auto; height: 620px; content: "";
+  pointer-events: none; opacity: .48;
+  background-image: linear-gradient(rgba(218,232,204,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(218,232,204,.035) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(#000, transparent 88%);
+}
+.ss-amfinder-page > div { max-width: 1080px; }
+.ss-amfinder-page > div > header {
+  position: relative; display: flex; align-items: end; justify-content: space-between; gap: 24px;
+  padding: 12px 0 30px; border-color: rgba(223,237,211,.13);
+  animation: amf-enter .55s cubic-bezier(.2,.7,.2,1) both;
+}
+.ss-amfinder-page > div > header > div { max-width: 690px; }
+.ss-amfinder-page > div > header p:first-child {
+  display: inline-flex; align-items: center; gap: 9px; margin-bottom: 16px;
+  color: #d6ee98; font: 600 10px/1.4 ui-monospace,monospace; letter-spacing: .17em; text-transform: uppercase;
+}
+.ss-amfinder-page > div > header p:first-child::before {
+  width: 7px; height: 7px; border-radius: 50%; content: ""; background: #c6df75;
+  box-shadow: 0 0 0 5px rgba(198,223,117,.1), 0 0 18px rgba(198,223,117,.5);
+}
+.ss-amfinder-page > div > header h1 {
+  max-width: 680px; font-size: clamp(2.35rem, 6vw, 4.65rem); line-height: .99;
+  letter-spacing: -.075em; font-weight: 650; text-wrap: balance;
+}
+.ss-amfinder-page > div > header p:last-child {
+  max-width: 530px; margin-top: 17px; color: #98a398; font-size: 13px; line-height: 1.8;
+}
+.ss-amfinder-page > div > section {
+  position: relative; margin-top: 25px; overflow: hidden;
+  border: 1px solid rgba(223,237,211,.12); border-radius: 22px;
+  background: linear-gradient(145deg, rgba(24,34,27,.96), rgba(14,21,17,.97));
+  box-shadow: 0 28px 90px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.035);
+  animation: amf-enter .65s .06s cubic-bezier(.2,.7,.2,1) both;
+}
+.ss-amfinder-page [role="tablist"] {
+  gap: 6px; padding: 8px; border-color: rgba(223,237,211,.1);
+  background: rgba(7,12,9,.68);
+}
+.ss-amfinder-page [role="tab"] {
+  position: relative; min-height: 46px; border: 1px solid transparent; border-radius: 13px;
+  font-size: 12px; letter-spacing: -.01em;
+}
+.ss-amfinder-page [role="tab"][aria-selected="true"] {
+  border-color: rgba(198,223,117,.38); background: linear-gradient(135deg,#d9ed9e,#b8d365);
+  box-shadow: 0 7px 22px rgba(158,190,86,.13); color: #17200d;
+}
+.ss-amfinder-page [role="tab"]:not([aria-selected="true"]):hover { background: rgba(255,255,255,.045); }
+.ss-am-discovery > header {
+  padding: 22px 24px 17px; border-color: rgba(223,237,211,.1);
+}
+.ss-am-discovery > header h2 { font-size: 17px; letter-spacing: -.035em; }
+.ss-am-discovery > header p { color: #98a398; line-height: 1.7; }
+.ss-am-discovery form { padding: 22px 24px 25px; }
+.ss-am-discovery input, .ss-amfinder-page input#amfinder-url {
+  min-height: 54px; border-radius: 13px; border-color: rgba(223,237,211,.13);
+  background: rgba(5,10,7,.72); transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.ss-am-discovery input:focus, .ss-amfinder-page input#amfinder-url:focus {
+  border-color: rgba(198,223,117,.65); background: rgba(7,13,8,.96);
+  box-shadow: 0 0 0 4px rgba(198,223,117,.075), 0 8px 28px rgba(0,0,0,.15);
+}
+.ss-am-discovery form > div:first-child > div > button[type="submit"],
+.ss-amfinder-page button[type="submit"] {
+  min-height: 52px; border-radius: 13px; background: #c6df75;
+  box-shadow: 0 8px 24px rgba(158,190,86,.12);
+  transition: transform .2s, box-shadow .2s, background .2s;
+}
+.ss-am-discovery form > div:first-child > div > button[type="submit"]:hover,
+.ss-amfinder-page button[type="submit"]:hover { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(158,190,86,.2); }
+.ss-am-discovery form > div:nth-child(2) {
+  border-color: rgba(223,237,211,.1); border-radius: 14px; background: rgba(5,10,7,.42);
+}
+.ss-am-discovery details, .ss-amfinder-page details { transition: border-color .2s, background .2s; }
+.ss-am-discovery details[open], .ss-amfinder-page details[open] { border-color: rgba(198,223,117,.2); }
+.ss-am-discovery summary, .ss-amfinder-page summary { padding-block: 2px; }
+.ss-am-discovery article, .ss-amfinder-page article {
+  border-color: rgba(223,237,211,.11); border-radius: 15px;
+  background: linear-gradient(145deg, rgba(25,35,28,.92), rgba(13,19,15,.96));
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+.ss-am-discovery article:hover, .ss-amfinder-page article:hover {
+  transform: translateY(-3px); border-color: rgba(198,223,117,.28);
+  box-shadow: 0 16px 38px rgba(0,0,0,.2);
+}
+.ss-am-discovery article img { filter: saturate(.88); }
+.ss-am-discovery article button, .ss-amfinder-page article button,
+.ss-am-discovery article a, .ss-amfinder-page article a { transition: transform .18s, background .18s, color .18s; }
+.ss-am-discovery article button:active, .ss-amfinder-page article button:active { transform: scale(.98); }
+.ss-am-discovery iframe, .ss-amfinder-page iframe { display: block; border: 0; }
+.ss-amfinder-page .ss-am-discovery > div:last-child { animation: amf-result-in .4s ease both; }
+.ss-amfinder-page [aria-live="polite"] { border-color: rgba(198,223,117,.2); border-radius: 14px; }
+.ss-amfinder-page .ss-am-discovery [role="alert"],
+.ss-amfinder-page [role="status"] { border-radius: 14px; }
+.ss-amfinder-page .ss-am-discovery [role="alert"] { line-height: 1.65; }
+.ss-amfinder-page .ss-am-discovery [role="tablist"] button { white-space: nowrap; }
+@keyframes amf-enter { from { opacity: 0; transform: translateY(13px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes amf-result-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (min-width: 900px) {
+  .ss-amfinder-page > div > header { min-height: 220px; }
+}
+@media (max-width: 640px) {
+  .ss-amfinder-page { padding-inline: 14px; padding-top: 6.2rem; }
+  .ss-amfinder-page > div > header { padding: 10px 0 22px; }
+  .ss-amfinder-page > div > header h1 { font-size: clamp(2.35rem, 11vw, 3.35rem); }
+  .ss-amfinder-page > div > header p:last-child { font-size: 12px; }
+  .ss-amfinder-page > div > section { margin-top: 18px; border-radius: 18px; }
+  .ss-am-discovery > header { padding: 18px 17px 14px; }
+  .ss-am-discovery form { padding: 17px; }
+  .ss-amfinder-page [role="tab"] { min-height: 44px; padding-inline: 8px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-amfinder-page *, .ss-amfinder-page *::before, .ss-amfinder-page *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important;
+  }
+}
