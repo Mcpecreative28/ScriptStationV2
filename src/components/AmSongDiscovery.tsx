@@ -104,7 +104,7 @@ export default function AmSongDiscovery() {
     if (!platforms.length) { setError('Pilih setidaknya satu sumber.'); return; }
 
     const query = song.trim();
-    const stageCounts = new Map<Platform, number>(platforms.map((platform) => [platform, platform === 'tiktok' ? 17 : 4]));
+    const stageCounts = new Map<Platform, number>(platforms.map((platform) => [platform, ['tiktok', 'bluesky', 'mastodon'].includes(platform) ? 17 : 4]));
     const maxRound = Math.max(...stageCounts.values(), 0);
     const tasks: Array<{ platform: Platform; round: number; roundCount: number }> = [];
     for (let round = 0; round <= maxRound; round++) {
@@ -272,7 +272,7 @@ export default function AmSongDiscovery() {
       const warnings = [
         ...[...providerErrors.entries()].map(([platform, errors]) => `${PLATFORMS.find((item) => item.id === platform)?.label || platform}: ${errors.join('; ')}`),
         ...scanFailures.slice(0, 10).map((failure) => `${failure.platform}: ${failure.error}`),
-        'Semua 68 hashtag diproses bertahap: TikTok memakai 17 batch berisi 4 halaman hashtag; platform lain memakai 4 batch pencarian indeks.',
+        'Semua 68 hashtag diproses bertahap: TikTok, Bluesky, dan Mastodon memakai 17 batch kecil; platform lain memakai 4 kelompok indeks.',
         'Konten privat, komentar yang dibatasi, dan hasil yang tidak diindeks platform tidak dapat dijamin terbaca.',
       ];
       const data: Discovery = {

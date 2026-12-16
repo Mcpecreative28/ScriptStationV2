@@ -19,14 +19,14 @@ const PLATFORM_LABELS = {
   snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
 };
 const PLATFORM_CAPABILITIES = {
-  tiktok: { search: "TikTok public search + TikWM + multi-index fallback", scan: "oEmbed/TikWM metadata + komentar publik (best effort)", level: "deep" },
+  tiktok: { search: "TikTok public hashtag JSON + TikWM + multi-index fallback", scan: "oEmbed/TikWM metadata + komentar publik (best effort)", level: "deep" },
   youtube: { search: "YouTube Data API v3 + InnerTube + multi-index fallback", scan: "player metadata + komentar/balasan publik", level: "deep" },
-  instagram: { search: "Google/Bing/DuckDuckGo public index; no general global search API", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
-  facebook: { search: "Google/Bing/DuckDuckGo public index", scan: "Meta oEmbed + metadata publik", level: "partial" },
-  x: { search: "Google/Bing/DuckDuckGo public index", scan: "public post metadata provider; replies unavailable", level: "partial" },
-  threads: { search: "Google/Bing/DuckDuckGo public index", scan: "Meta oEmbed + metadata publik", level: "partial" },
-  bluesky: { search: "AT Protocol public search + multi-index fallback", scan: "post + thread publik", level: "deep" },
-  mastodon: { search: "Google/Bing/DuckDuckGo public index; instance search varies", scan: "public status + conversation thread API", level: "deep" },
+  instagram: { search: "Google/Bing/Yahoo/Brave public index; no general global search API", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
+  facebook: { search: "Google/Bing/Yahoo/Brave public index", scan: "Meta oEmbed + metadata publik", level: "partial" },
+  x: { search: "Google/Bing/Yahoo/Brave public index", scan: "public post metadata provider; replies unavailable", level: "partial" },
+  threads: { search: "Google/Bing/Yahoo/Brave public index", scan: "Meta oEmbed + metadata publik", level: "partial" },
+  bluesky: { search: "AT Protocol public search + 68 direct hashtag lookups + web index", scan: "post + thread publik", level: "deep" },
+  mastodon: { search: "Public hashtag timelines on Mastodon instances + web index", scan: "public status + conversation thread API", level: "deep" },
   snapchat: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   kwai: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   twitch: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
@@ -110,7 +110,7 @@ function buildHashtagDiscoveryQueries(platform) {
   if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
   const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
   const groups = [];
-  const batchSize = platform === "tiktok" ? 4 : 17;
+  const batchSize = ["tiktok", "bluesky", "mastodon"].includes(platform) ? 4 : 17;
   for (let index = 0; index < PRESET_HASHTAGS.length; index += batchSize) {
     const tags = PRESET_HASHTAGS.slice(index, index + batchSize).map((tag) => '"' + tag + '"');
     groups.push("(" + domains + ") (" + tags.join(" OR ") + ")");
@@ -469,6 +469,69 @@ async function searchBlueskyPosts(query) {
   throw new Error("Bluesky search unavailable — " + errors.join("; "));
 }
 
+async function searchBlueskyHashtagBatch(tags) {
+  const queue = [...new Set((Array.isArray(tags) ? tags : []).map((tag) => String(tag).replace(/^#/, "")).filter(Boolean))];
+  const results = [], errors = [];
+  await Promise.all(Array.from({ length: 2 }, async () => {
+    while (queue.length) {
+      const tag = queue.shift();
+      if (!tag) break;
+      try { results.push(...await searchBlueskyPosts("#" + tag)); }
+      catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
+    }
+  }));
+  const unique = [...new Map(results.map((item) => [item.url, item])).values()];
+  unique.providerErrors = [...new Set(errors)];
+  return unique;
+}
+
+function normalizeMastodonStatuses(payload, tag) {
+  const statuses = Array.isArray(payload) ? payload : [];
+  return statuses.flatMap((status) => {
+    const url = String(status.url || status.uri || "");
+    if (!url || !isPlatformUrl(url, "mastodon")) return [];
+    const text = decodeSearchHtml(String(status.content || "").replace(/<br\s*\/?>/gi, " ")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const author = status.account?.acct || status.account?.username || "";
+    return [{
+      title: text.slice(0, 240) || "#" + tag,
+      description: text.slice(0, 1200),
+      url,
+      platform: "Mastodon",
+      platformId: "mastodon",
+      author: author ? "@" + author : "",
+      discoverySource: "Mastodon public hashtag timeline",
+    }];
+  });
+}
+
+async function searchMastodonHashtagBatch(tags) {
+  const instances = ["mastodon.social", "mastodon.online"];
+  const queue = [...new Set((Array.isArray(tags) ? tags : []).map((tag) => String(tag).replace(/^#/, "")).filter(Boolean))];
+  const results = [], errors = [];
+  await Promise.all(Array.from({ length: 2 }, async () => {
+    while (queue.length) {
+      const tag = queue.shift();
+      if (!tag) break;
+      const responses = await Promise.allSettled(instances.map(async (instance) => {
+        const endpoint = "https://" + instance + "/api/v1/timelines/tag/" + encodeURIComponent(tag) + "?limit=20";
+        const response = await fetch(endpoint, {
+          headers: { ...BROWSER_HEADERS, Accept: "application/json" },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!response.ok) throw new Error(instance + " #" + tag + " HTTP " + response.status);
+        return normalizeMastodonStatuses(await response.json(), tag);
+      }));
+      for (const response of responses) {
+        if (response.status === "fulfilled") results.push(...response.value);
+        else errors.push(response.reason instanceof Error ? response.reason.message : String(response.reason));
+      }
+    }
+  }));
+  const unique = [...new Map(results.map((item) => [item.url, item])).values()];
+  unique.providerErrors = [...new Set(errors)];
+  return unique;
+}
+
 function decodeSearchHtml(value) {
   return String(value || "")
     .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&#x27;/gi, "'")
@@ -487,7 +550,9 @@ function parseSearchHtml(html, platform, engine) {
     let href = attr("href");
     if (!href) continue;
     try {
-      const parsed = new URL(href, engine === "duckduckgo" ? "https://duckduckgo.com" : engine === "yahoo" ? "https://search.yahoo.com" : "https://www.google.com");
+      const normalizedEngine = engine.toLowerCase();
+      const base = normalizedEngine === "duckduckgo" ? "https://duckduckgo.com" : normalizedEngine === "yahoo" ? "https://search.yahoo.com" : normalizedEngine === "brave" ? "https://search.brave.com" : "https://www.google.com";
+      const parsed = new URL(href, base);
       if (parsed.searchParams.has("uddg")) href = parsed.searchParams.get("uddg") || "";
       else if (parsed.pathname === "/url") href = parsed.searchParams.get("q") || parsed.searchParams.get("url") || "";
       else if (parsed.hostname.endsWith("search.yahoo.com") && parsed.searchParams.has("u")) href = parsed.searchParams.get("u") || "";
@@ -506,7 +571,7 @@ async function fetchSearchHtml(url, platform, engine) {
     headers: {
       ...BROWSER_HEADERS,
       Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      Referer: engine === "duckduckgo" ? "https://duckduckgo.com/" : engine === "yahoo" ? "https://search.yahoo.com/" : "https://www.google.com/",
+      Referer: engine.toLowerCase() === "duckduckgo" ? "https://duckduckgo.com/" : engine.toLowerCase() === "yahoo" ? "https://search.yahoo.com/" : engine.toLowerCase() === "brave" ? "https://search.brave.com/" : "https://www.google.com/",
     },
     redirect: "follow",
     signal: AbortSignal.timeout(5000),
@@ -554,7 +619,17 @@ async function fetchBingRssSearch(query, platform) {
 
 async function fetchDuckDuckGoSearch(query, platform) {
   const url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
-  return fetchSearchHtml(url, platform, "DuckDuckGo");
+  return fetchSearchHtml(url, platform, "duckduckgo");
+}
+
+async function fetchYahooSearch(query, platform) {
+  const url = "https://search.yahoo.com/search?p=" + encodeURIComponent(query);
+  return fetchSearchHtml(url, platform, "Yahoo");
+}
+
+async function fetchBraveSearch(query, platform) {
+  const url = "https://search.brave.com/search?q=" + encodeURIComponent(query) + "&source=web";
+  return fetchSearchHtml(url, platform, "Brave");
 }
 
 async function searchBingCandidates(song, platform, queryOverride) {
@@ -566,6 +641,8 @@ async function searchBingCandidates(song, platform, queryOverride) {
     fetchJinaSearch(alternate, platform, "Bing"),
     fetchBingRssSearch(query, platform),
     fetchDuckDuckGoSearch(alternate, platform),
+    fetchYahooSearch(query, platform),
+    fetchBraveSearch(alternate, platform),
   ]);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
   const errors = results.filter((entry) => entry.status === "rejected").map((entry) => entry.reason?.message || "Search provider failed");
@@ -603,10 +680,15 @@ async function discoverPlatformCandidates(song, platform, round = 0) {
     : [buildHashtagDiscoveryQueries(platform)[round - 1] || ""].filter(Boolean);
   if (!queries.length) return [];
   const directSearch = platform === "youtube" ? searchYouTubeVideos : platform === "tiktok" ? searchTikTokVideos : platform === "bluesky" ? searchBlueskyPosts : null;
+  const tagList = round > 0 ? (queries[0].match(/#[a-z0-9_]+/gi) || []) : [];
   const [direct, indexed, remote] = await Promise.all([
     round > 0 && platform === "tiktok"
-      ? searchTikTokHashtagPages(queries[0].match(/#[a-z0-9_]+/gi) || []).then((value) => [{ status: "fulfilled", value }], (reason) => [{ status: "rejected", reason }])
-      : Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(normalizeNativeSearchQuery(query, platform))) : []),
+      ? searchTikTokHashtagPages(tagList).then((value) => [{ status: "fulfilled", value }], (reason) => [{ status: "rejected", reason }])
+      : round > 0 && platform === "bluesky"
+        ? searchBlueskyHashtagBatch(tagList).then((value) => [{ status: "fulfilled", value }], (reason) => [{ status: "rejected", reason }])
+        : round > 0 && platform === "mastodon"
+          ? searchMastodonHashtagBatch(tagList).then((value) => [{ status: "fulfilled", value }], (reason) => [{ status: "rejected", reason }])
+          : Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(normalizeNativeSearchQuery(query, platform))) : []),
     searchBingCandidates(song, platform, round > 0 ? queries[0] : undefined).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
     round === 0 ? searchRemoteScraperCandidates(song, platform) : Promise.resolve({ items: [], error: "" }),
   ]);
@@ -618,7 +700,7 @@ async function discoverPlatformCandidates(song, platform, round = 0) {
     ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index failed"] : []),
     ...(indexed.status === "fulfilled" ? (indexed.value.providerErrors || []) : []),
   ])];
-  if (!results.length && providerErrors.length >= direct.length + 1 && !(platform === "tiktok" && round > 0)) {
+  if (!results.length && providerErrors.length >= direct.length + 1 && !(round > 0 && ["tiktok", "bluesky", "mastodon"].includes(platform))) {
     throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
   }
   const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
@@ -920,4 +1002,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, normalizeNativeSearchQuery, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeDataApi, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, fetchTikTokHashtagJson, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, fetchBingRssSearch, fetchDuckDuckGoSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, normalizeNativeSearchQuery, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, normalizeMastodonStatuses, collectInnertubeVideos, searchYouTubeDataApi, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, searchBlueskyPosts, searchBlueskyHashtagBatch, searchMastodonHashtagBatch, parseJinaSearchText, fetchJinaSearch, fetchBingRssSearch, fetchDuckDuckGoSearch, fetchYahooSearch, fetchBraveSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };

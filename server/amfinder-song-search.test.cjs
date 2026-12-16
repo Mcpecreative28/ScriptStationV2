@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, normalizeNativeSearchQuery, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeDataApi, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
+const { PLATFORM_HOSTS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, normalizeNativeSearchQuery, normalizeMastodonStatuses, scoreCandidateRelevance, rankCandidates, parseBingRss, collectInnertubeVideos, searchYouTubeDataApi, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, parseSearchHtml, classifyLink, parseJinaSearchText, collectTikWMVideos } = require("./amfinder-song-search.cjs");
 
 test("uses a fixed preset hashtag allowlist independent of the song", () => {
   const result = buildSongHashtags("Those Eyes");
@@ -14,9 +14,15 @@ test("uses a fixed preset hashtag allowlist independent of the song", () => {
 
 test("splits all preset hashtags into small platform-specific discovery rounds", () => {
   const tiktokGroups = buildHashtagDiscoveryQueries("tiktok");
+  const blueskyGroups = buildHashtagDiscoveryQueries("bluesky");
+  const mastodonGroups = buildHashtagDiscoveryQueries("mastodon");
   const youtubeGroups = buildHashtagDiscoveryQueries("youtube");
   assert.equal(tiktokGroups.length, 17);
+  assert.equal(blueskyGroups.length, 17);
+  assert.equal(mastodonGroups.length, 17);
   assert.ok(tiktokGroups.every((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].length <= 4));
+  assert.ok(blueskyGroups.every((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].length <= 4));
+  assert.ok(mastodonGroups.every((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].length <= 4));
   assert.equal(youtubeGroups.length, 4);
   assert.ok(youtubeGroups.every((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].length <= 17));
   const discovered = tiktokGroups.flatMap((query) => [...query.matchAll(/"#([a-z0-9_]+)"/g)].map((match) => "#" + match[1]));
@@ -24,6 +30,25 @@ test("splits all preset hashtags into small platform-specific discovery rounds",
   assert.deepEqual(discovered, PRESET_HASHTAGS);
   assert.ok(tiktokGroups.every((query) => query.includes("site:tiktok.com")));
   assert.throws(() => buildHashtagDiscoveryQueries("unknown"), /Platform tidak didukung/);
+});
+
+test("normalizes public Mastodon hashtag timeline statuses", () => {
+  const statuses = normalizeMastodonStatuses([
+    {
+      url: "https://mastodon.social/@presetmaker/123456789",
+      content: "<p>XML preset for <strong>Alight Motion</strong> #alightmotionpreset</p>",
+      account: { acct: "presetmaker" },
+    },
+    {
+      url: "https://example.com/@not-mastodon/123",
+      content: "<p>Unrelated</p>",
+      account: { acct: "other" },
+    },
+  ], "alightmotionpreset");
+  assert.equal(statuses.length, 1);
+  assert.equal(statuses[0].platformId, "mastodon");
+  assert.equal(statuses[0].author, "@presetmaker");
+  assert.match(statuses[0].description, /XML preset for Alight Motion/);
 });
 
 test("normalizes batched hashtag queries for native platform search", () => {
