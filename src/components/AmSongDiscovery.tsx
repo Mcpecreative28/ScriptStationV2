@@ -105,7 +105,7 @@ export default function AmSongDiscovery() {
 
     const query = song.trim();
     const rounds = [0, 1, 2, 3, 4];
-    const tasks = platforms.flatMap((platform) => rounds.map((round) => ({ platform, round })));
+    const tasks = rounds.flatMap((round) => platforms.map((platform) => ({ platform, round })));
     const candidates = new Map<string, Candidate>();
     const providerErrors = new Map<Platform, string[]>();
     const capabilities = new Map<Platform, any>();
