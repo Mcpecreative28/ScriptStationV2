@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import '../amfinder.css';
 import {
   ArrowUpRight,
   Check,
@@ -281,7 +282,7 @@ export default function AMFinder() {
       <main className="ss-feature-page ss-amfinder-page min-h-screen px-4 pb-24 pt-24 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <header className="border-b border-white/10 pb-5">
-            <div><p className="mb-2 text-xs font-medium text-[#c6df75]">AM Finder <span className="text-zinc-600">/ Preset discovery</span></p><h1 className="max-w-2xl text-2xl font-semibold leading-tight tracking-[-.035em] text-white sm:text-4xl">Temukan preset Alight Motion.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Cari berdasarkan lagu atau periksa tautan video. Hasil hanya menampilkan sumber publik yang berhasil diperiksa.</p></div>
+            <div><p className="mb-2 text-xs font-medium text-[#c6df75]">AM Finder <span className="text-zinc-600">/ Preset discovery</span></p><h1 className="max-w-2xl text-2xl font-semibold leading-tight tracking-[-.035em] text-white sm:text-4xl">Temukan preset yang tepat.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">Telusuri video, cocokkan bukti preset, lalu buka tautan yang ditemukan. Berangkat dari lagu atau scan link publik.</p></div>
           </header>
           <section className="mt-6 overflow-hidden rounded-2xl border border-white/10 bg-[#111713]">
             <div className="grid grid-cols-2 gap-1 border-b border-white/10 bg-[#0b100d] p-1.5" role="tablist" aria-label="Mode pencarian AM Finder">
