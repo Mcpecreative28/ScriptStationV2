@@ -51,18 +51,18 @@ async function requestStage(body: Record<string, unknown>, timeout = 18000, retr
 }
 function candidateScore(candidate: Candidate, song: string): number {
   const text = [candidate.title, candidate.description, candidate.author].join(' ').toLowerCase();
-  const words = song.toLowerCase().split(/\\s+/).filter((word) => word.length > 2);
+  const words = song.toLowerCase().split(/\s+/).filter((word) => word.length > 2);
   const matched = words.filter((word) => text.includes(word)).length;
   const preset = ['alight motion', 'alightmotion', 'preset', 'xml', 'am edit', 'amedit', 'velocity', 'shake', 'transition'];
   return (words.length ? matched / words.length : 0) * 5 + preset.filter((word) => text.includes(word)).length * 0.45;
 }
 function classifyResultLink(value: string): string {
   try {
-    const host = new URL(value).hostname.toLowerCase().replace(/^www\\./, '');
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, '');
     if (host === 'whatsapp.com' || host.endsWith('.whatsapp.com') || host === 'wa.me') return 'WhatsApp';
-    if (/alight\\.link|alightcreative\\.com|alightmotion\\.com/.test(host)) return 'Alight Motion';
-    if (/drive\\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/.test(host)) return 'File / XML';
-    if (/s\\.id|bit\\.ly|tinyurl|cutt\\.ly|t\\.co|rb\\.gy|linktr\\.ee|heylink|beacons\\.ai|taplink/.test(host)) return 'Shortlink / Bio';
+    if (/alight\.link|alightcreative\\.com|alightmotion\\.com/.test(host)) return 'Alight Motion';
+    if (/drive\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/.test(host)) return 'File / XML';
+    if (/s\.id|bit\\.ly|tinyurl|cutt\\.ly|t\\.co|rb\\.gy|linktr\\.ee|heylink|beacons\\.ai|taplink/.test(host)) return 'Shortlink / Bio';
   } catch {}
   return 'Tautan lain';
 }
@@ -130,7 +130,7 @@ export default function AmSongDiscovery() {
             if (Array.isArray(response.hashtags)) hashtags = response.hashtags;
             if (response.capability) capabilities.set(task.platform, response.capability);
             for (const item of (Array.isArray(response.items) ? response.items : [])) {
-              if (!item?.url || !/^https?:\\/\\//i.test(item.url)) continue;
+              if (!item?.url || !/^https?:\/\//i.test(item.url)) continue;
               const candidate: Candidate = {
                 title: String(item.title || query).slice(0, 240),
                 url: String(item.url),
@@ -176,7 +176,6 @@ export default function AmSongDiscovery() {
       }
 
       const scanTasks = [...scanCandidates];
-      const discoveryDone = done;
       setProgress({ stage: 'scan', done: 0, total: scanTasks.length, current: scanTasks.length ? 'Memeriksa deskripsi, komentar publik, dan tautan.' : 'Tidak ada kandidat untuk dipindai.' });
       let scanned = 0;
       await Promise.all(Array.from({ length: 2 }, async () => {
@@ -220,7 +219,6 @@ export default function AmSongDiscovery() {
           platform: source.platform,
           author: result.author || source.author || '',
           cover: result.video?.cover || source.cover || '',
-          duration: result.video?.duration || 0,
           stats: result.video?.stats || {},
           comments: result.scan?.comments || 0,
           replies: result.scan?.replies || 0,
@@ -237,10 +235,10 @@ export default function AmSongDiscovery() {
         }
       }
       for (const source of sources) {
-        const found = (source.title + ' ' + source.description).match(/https?:\\/\\/[^\\s<>"']+/gi) || [];
+        const found = (source.title + ' ' + source.description).match(/https?:\/\/[^\s<>"']+/gi) || [];
         for (const url of found) {
-          if (/alight\\.link|alightcreative\\.com|alightmotion\\.com|drive\\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/i.test(url) && !presetMap.has(url)) {
-            presetMap.set(url, { url, type: /alight\\.link|alightcreative|alightmotion/i.test(url) ? '5mb' : 'xml', title: 'Preset Alight Motion', sourceUrl: source.url, platform: source.platform });
+          if (/alight\.link|alightcreative\\.com|alightmotion\\.com|drive\\.google|mediafire|sfile\\.mobi|mega\\.nz|dropbox|pixeldrain|gofile|catbox|we\\.tl|1drv\\.ms|onedrive/i.test(url) && !presetMap.has(url)) {
+            presetMap.set(url, { url, type: /alight\.link|alightcreative|alightmotion/i.test(url) ? '5mb' : 'xml', title: 'Preset Alight Motion', sourceUrl: source.url, platform: source.platform });
           }
           const label = classifyResultLink(url);
           if ((label === 'WhatsApp' || label === 'Shortlink / Bio') && !linkMap.has(url)) linkMap.set(url, { url, label, sourceUrl: source.url, platform: source.platform });
@@ -261,7 +259,7 @@ export default function AmSongDiscovery() {
           id: platform, label, ...capability,
           search: capability.search + (errors.length ? ' · ' + errors.slice(0, 2).join('; ').slice(0, 150) : ''),
           searchStatus: platformSources.length ? 'results' : errors.length ? 'unavailable' : 'no-results',
-          scanStatus: platformScans.length ? platformFailures.length ? 'failed' : 'scanned' : platformSources.length ? 'candidate-only' : 'no-candidate',
+          scanStatus: platformFailures.length ? 'failed' : platformScans.length ? 'scanned' : platformSources.length ? 'candidate-only' : 'no-candidate',
         };
       });
       const warnings = [
