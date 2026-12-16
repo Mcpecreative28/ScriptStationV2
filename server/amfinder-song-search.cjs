@@ -552,7 +552,9 @@ async function discoverPlatformCandidates(song, platform, round = 0) {
     ...(indexed.status === "rejected" ? [indexed.reason?.message || "Web index failed"] : []),
     ...(indexed.status === "fulfilled" ? (indexed.value.providerErrors || []) : []),
   ])];
-  if (!results.length && providerErrors.length >= direct.length + 1) throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
+  if (!results.length && providerErrors.length >= direct.length + 1 && !(platform === "tiktok" && round > 0)) {
+    throw new Error(providerErrors.join(" | ") || "Semua provider pencarian gagal.");
+  }
   const unique = [...new Map(results.filter((item) => item.url).map((item) => [item.url, item])).values()];
   const ranked = rankCandidates(unique, song, platform).slice(0, 30);
   ranked.providerErrors = providerErrors;
