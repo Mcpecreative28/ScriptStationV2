@@ -9,12 +9,14 @@ const {
   searchSongPresets,
   discoverPlatformCandidates,
   PLATFORM_HOSTS,
+  PLATFORM_CAPABILITIES,
   buildSongHashtags,
   containsPresetHashtag,
 } = require('../server/amfinder-song-search.cjs') as {
   searchSongPresets: (song: string, platforms: string[], scanVideo: typeof findAmPresets) => Promise<Record<string, any>>;
   discoverPlatformCandidates: (song: string, platform: string, round?: number) => Promise<any[]>;
   PLATFORM_HOSTS: Record<string, string[]>;
+  PLATFORM_CAPABILITIES: Record<string, { search: string; scan: string; level: 'deep' | 'partial' | 'metadata' }>;
   buildSongHashtags: (song: string) => { compact: string; tags: string[] };
   containsPresetHashtag: (value: string) => boolean;
 };
@@ -53,6 +55,7 @@ export default async function handler(req: any, res: any) {
         round,
         items,
         providerErrors: Array.isArray((items as any).providerErrors) ? (items as any).providerErrors : [],
+        capability: PLATFORM_CAPABILITIES[platform],
         hashtags: buildSongHashtags(song).tags,
       });
     }
