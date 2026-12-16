@@ -135,6 +135,21 @@ test("parses TikTok public search hydration data into video candidates", () => {
   assert.match(videos[0].description, /#alightmotionpreset/);
 });
 
+test("normalizes public TikTok item_list JSON rows and cover URL lists", () => {
+  const payload = {
+    itemList: [{
+      id: "7714968305462742303",
+      desc: "My basic Alight Motion presets #alightmotionpreset",
+      author: { uniqueId: "deerbrin" },
+      video: { cover: { urlList: ["https://example.test/tiktok-cover.jpg"] } },
+    }],
+  };
+  const videos = collectTikTokVideosFromObject(payload, "#alightmotionpreset");
+  assert.equal(videos.length, 1);
+  assert.equal(videos[0].url, "https://www.tiktok.com/@deerbrin/video/7714968305462742303");
+  assert.equal(videos[0].cover, "https://example.test/tiktok-cover.jpg");
+});
+
 test("extracts absolute video anchors from logged-out TikTok hashtag pages", () => {
   const html = '<a href="https://www.tiktok.com/@presetmaker/video/7345678901234567890">Preset video</a>';
   const videos = collectTikTokVideosFromHtml(html, "#presetalightmotion");
