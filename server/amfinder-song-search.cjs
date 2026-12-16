@@ -463,7 +463,8 @@ async function searchRemoteScraperCandidates(song, platform) {
   if (!["tiktok", "youtube"].includes(platform)) return { items: [], error: "" };
   const base = String(process.env.AMFINDER_SCRAPER_URL || "").trim().replace(/\/+$/, "");
   if (!base) return { items: [], error: "" };
-  const token = process.env.AMFINDER_SCRAPER_TOKEN || "";
+  const token = String(process.env.AMFINDER_SCRAPER_TOKEN || "").trim();
+  if (!token) return { items: [], error: "Cloudflare scraper dilewati: AMFINDER_SCRAPER_TOKEN belum diisi di Vercel." };
   try {
     const response = await fetch(base + "/v1/search", {
       method: "POST",
