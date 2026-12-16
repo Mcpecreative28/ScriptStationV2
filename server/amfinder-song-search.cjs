@@ -19,14 +19,14 @@ const PLATFORM_LABELS = {
   snapchat: "Snapchat", kwai: "Kwai", twitch: "Twitch", vimeo: "Vimeo",
 };
 const PLATFORM_CAPABILITIES = {
-  tiktok: { search: "TikTok public search + TikWM fallback", scan: "oEmbed/TikWM metadata + komentar publik (best effort)", level: "deep" },
-  youtube: { search: "YouTube InnerTube + public web fallback", scan: "player metadata + komentar/balasan publik", level: "deep" },
-  instagram: { search: "web index", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
-  facebook: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
-  x: { search: "web index", scan: "public post metadata provider; replies unavailable", level: "partial" },
-  threads: { search: "web index", scan: "Meta oEmbed + metadata publik", level: "partial" },
-  bluesky: { search: "AT Protocol + web index", scan: "post + thread publik", level: "deep" },
-  mastodon: { search: "web index", scan: "public status + conversation thread API", level: "deep" },
+  tiktok: { search: "TikTok public search + TikWM + multi-index fallback", scan: "oEmbed/TikWM metadata + komentar publik (best effort)", level: "deep" },
+  youtube: { search: "YouTube Data API v3 + InnerTube + multi-index fallback", scan: "player metadata + komentar/balasan publik", level: "deep" },
+  instagram: { search: "Google/Bing/DuckDuckGo public index; no general global search API", scan: "Meta oEmbed + caption; komentar best effort", level: "partial" },
+  facebook: { search: "Google/Bing/DuckDuckGo public index", scan: "Meta oEmbed + metadata publik", level: "partial" },
+  x: { search: "Google/Bing/DuckDuckGo public index", scan: "public post metadata provider; replies unavailable", level: "partial" },
+  threads: { search: "Google/Bing/DuckDuckGo public index", scan: "Meta oEmbed + metadata publik", level: "partial" },
+  bluesky: { search: "AT Protocol public search + multi-index fallback", scan: "post + thread publik", level: "deep" },
+  mastodon: { search: "Google/Bing/DuckDuckGo public index; instance search varies", scan: "public status + conversation thread API", level: "deep" },
   snapchat: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   kwai: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
   twitch: { search: "web index", scan: "metadata halaman publik", level: "metadata" },
@@ -136,7 +136,58 @@ function rankCandidates(candidates, song, platform) {
   );
 }
 
+async function searchYouTubeDataApi(query) {
+  const key = String(process.env.YOUTUBE_API_KEY || "").trim();
+  if (!key) return [];
+  const cleanQuery = String(query || "")
+    .replace(/\\bsite:[^\\s)]+/gi, " ")
+    .replace(/[()"]/g, " ")
+    .replace(/\\s+OR\\s+/gi, " ")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .slice(0, 450);
+  if (!cleanQuery) return [];
+  const params = new URLSearchParams({
+    key,
+    part: "snippet",
+    type: "video",
+    maxResults: "20",
+    q: cleanQuery,
+    regionCode: "ID",
+    relevanceLanguage: "id",
+    safeSearch: "none",
+  });
+  const response = await fetch("https://www.googleapis.com/youtube/v3/search?" + params.toString(), {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(5500),
+  });
+  if (!response.ok) throw new Error("YouTube Data API HTTP " + response.status);
+  const payload = await response.json();
+  return (Array.isArray(payload.items) ? payload.items : []).flatMap((item) => {
+    const id = item?.id?.videoId;
+    if (!id) return [];
+    const snippet = item.snippet || {};
+    return [{
+      title: String(snippet.title || query).slice(0, 240),
+      description: String(snippet.description || "").slice(0, 1800),
+      url: "https://www.youtube.com/watch?v=" + id,
+      platform: "YouTube",
+      platformId: "youtube",
+      author: snippet.channelTitle || "",
+      cover: snippet.thumbnails?.high?.url || snippet.thumbnails?.medium?.url || "",
+      discoverySource: "YouTube Data API v3",
+    }];
+  });
+}
+
 async function searchYouTubeVideos(query) {
+  let officialError = "";
+  try {
+    const official = await searchYouTubeDataApi(query);
+    if (official.length) return official;
+  } catch (error) {
+    officialError = error instanceof Error ? error.message : String(error);
+  }
   const clients = [
     { name: "WEB", id: "1", version: "2.20241202.00.00", client: { clientName: "WEB", clientVersion: "2.20241202.00.00", hl: "id", gl: "ID" } },
     { name: "ANDROID", id: "3", version: "19.09.37", client: { clientName: "ANDROID", clientVersion: "19.09.37", androidSdkVersion: 30, hl: "id", gl: "ID" } },
@@ -161,7 +212,8 @@ async function searchYouTubeVideos(query) {
   }));
   const videos = attempts.flatMap((attempt) => attempt.status === "fulfilled" ? attempt.value : []);
   if (!videos.length && attempts.every((attempt) => attempt.status === "rejected")) {
-    throw new Error(attempts.map((attempt) => attempt.status === "rejected" ? attempt.reason?.message : "").filter(Boolean).join("; "));
+    const errors = attempts.map((attempt) => attempt.status === "rejected" ? attempt.reason?.message : "").filter(Boolean);
+    throw new Error([officialError, ...errors].filter(Boolean).join("; "));
   }
   return [...new Map(videos.map((video) => [video.url, video])).values()];
 }
@@ -378,11 +430,28 @@ async function fetchJinaSearch(query, platform, engine) {
   if (!body.trim() || /\b(captcha|unusual traffic|access denied|verify you are human)\b/i.test(body.slice(0, 3000))) throw new Error(engine + " via Jina returned a blocked/empty page");
   return parseJinaSearchText(body, platform, engine);
 }
+async function fetchBingRssSearch(query, platform) {
+  const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(query);
+  const response = await fetch(url, { headers: { ...BROWSER_HEADERS, Accept: "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(5500) });
+  if (!response.ok) throw new Error("Bing RSS HTTP " + response.status);
+  return parseBingRss(await response.text(), platform);
+}
+
+async function fetchDuckDuckGoSearch(query, platform) {
+  const url = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
+  return fetchSearchHtml(url, platform, "DuckDuckGo");
+}
+
 async function searchBingCandidates(song, platform, queryOverride) {
   const discoveryQueries = buildDiscoveryQueries(song, platform);
   const query = queryOverride || discoveryQueries[0] || buildPlatformQueries(song, platform)[0];
   const alternate = queryOverride ? queryOverride + ' "Alight Motion"' : (discoveryQueries[2] || discoveryQueries[1] || query);
-  const results = await Promise.allSettled([fetchJinaSearch(query, platform, "Google"), fetchJinaSearch(alternate, platform, "Bing")]);
+  const results = await Promise.allSettled([
+    fetchJinaSearch(query, platform, "Google"),
+    fetchJinaSearch(alternate, platform, "Bing"),
+    fetchBingRssSearch(query, platform),
+    fetchDuckDuckGoSearch(alternate, platform),
+  ]);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
   const errors = results.filter((entry) => entry.status === "rejected").map((entry) => entry.reason?.message || "Search provider failed");
   if (!found.length && errors.length === results.length) throw new Error(errors.join("; "));
