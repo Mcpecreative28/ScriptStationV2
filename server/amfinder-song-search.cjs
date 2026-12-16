@@ -140,10 +140,10 @@ async function searchYouTubeDataApi(query) {
   const key = String(process.env.YOUTUBE_API_KEY || "").trim();
   if (!key) return [];
   const cleanQuery = String(query || "")
-    .replace(/\\bsite:[^\\s)]+/gi, " ")
+    .replace(/\bsite:[^\s)]+/gi, " ")
     .replace(/[()"]/g, " ")
-    .replace(/\\s+OR\\s+/gi, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+OR\s+/gi, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 450);
   if (!cleanQuery) return [];
@@ -799,4 +799,4 @@ async function searchSongPresets(song, platforms, scanVideo) {
     },
   };
 }
-module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
+module.exports = { PLATFORM_HOSTS, PLATFORM_LABELS, PLATFORM_CAPABILITIES, PRESET_HASHTAGS, containsPresetHashtag, buildSongHashtags, buildPlatformQuery, buildPlatformQueries, buildDiscoveryQueries, buildHashtagDiscoveryQueries, scoreCandidateRelevance, rankCandidates, parseBingRss, parseSearchHtml, collectInnertubeVideos, searchYouTubeDataApi, searchYouTubeVideos, collectTikTokVideosFromObject, collectTikTokVideosFromHtml, collectTikWMVideos, searchTikTokVideos, searchBlueskyPosts, parseJinaSearchText, fetchJinaSearch, fetchBingRssSearch, fetchDuckDuckGoSearch, searchRemoteScraperCandidates, discoverPlatformCandidates, classifyLink, searchSongPresets };
