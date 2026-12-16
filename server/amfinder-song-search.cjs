@@ -247,7 +247,8 @@ function collectTikTokVideosFromObject(payload, query) {
     const uniqueId = author.uniqueId || author.unique_id || author.unique_id_str || "";
     if (/^\d{10,25}$/.test(id) && typeof desc === "string" && uniqueId && !seen.has(id)) {
       seen.add(id);
-      const cover = candidate.video?.cover || candidate.video?.originCover || candidate.video?.dynamicCover || "";
+      const coverValue = candidate.video?.cover || candidate.video?.originCover || candidate.video?.dynamicCover || "";
+      const cover = typeof coverValue === "string" ? coverValue : coverValue?.urlList?.[0] || coverValue?.url_list?.[0] || "";
       found.push({
         title: desc.slice(0, 240) || query,
         description: desc.slice(0, 900),
@@ -304,23 +305,88 @@ function collectTikWMVideos(payload, query) {
     return { title: title.slice(0, 240), description: title.slice(0, 900), url, platform: "TikTok", platformId: "tiktok", author: username ? "@" + username : "", cover: row?.cover || row?.origin_cover || row?.thumbnail || "", discoverySource: "TikWM public search" };
   }).filter(Boolean);
 }
+async function fetchTikTokHashtagJson(tag) {
+  const common = new URLSearchParams({
+    aid: "1988",
+    app_language: "id",
+    app_name: "tiktok_web",
+    browser_language: "id-ID",
+    browser_name: "Mozilla",
+    browser_online: "true",
+    browser_platform: "Win32",
+    browser_version: "131.0.0.0",
+    channel: "tiktok_web",
+    cookie_enabled: "true",
+    device_platform: "web_pc",
+    region: "ID",
+    screen_height: "900",
+    screen_width: "1440",
+    tz_name: "Asia/Jakarta",
+    user_is_login: "false",
+  });
+  const detailUrl = "https://www.tiktok.com/api/challenge/detail/?" + new URLSearchParams({ ...Object.fromEntries(common), challengeName: tag }).toString();
+  const headers = { ...BROWSER_HEADERS, Accept: "application/json, text/plain, */*", Referer: "https://www.tiktok.com/tag/" + encodeURIComponent(tag) };
+  const detailResponse = await fetch(detailUrl, { headers, signal: AbortSignal.timeout(8000) });
+  if (!detailResponse.ok) throw new Error("TikTok hashtag detail HTTP " + detailResponse.status);
+  const detail = await detailResponse.json();
+  const challenge = detail?.challengeInfo?.challenge || detail?.challengeInfo?.challengeInfo || {};
+  const challengeId = String(challenge.id || challenge.challengeId || challenge.challenge_id || "");
+  if (!challengeId) throw new Error("TikTok hashtag metadata did not include a challenge ID.");
+
+  const params = new URLSearchParams(Object.fromEntries(common));
+  params.set("challengeID", challengeId);
+  params.set("count", "30");
+  params.set("cursor", "0");
+  params.set("from_page", "hashtag");
+  const listResponse = await fetch("https://www.tiktok.com/api/challenge/item_list/?" + params.toString(), {
+    headers,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!listResponse.ok) throw new Error("TikTok hashtag item_list HTTP " + listResponse.status);
+  const payload = await listResponse.json();
+  if (payload?.statusCode && Number(payload.statusCode) !== 0) {
+    throw new Error(payload.status_msg || "TikTok hashtag item_list returned status " + payload.statusCode);
+  }
+  const videos = collectTikTokVideosFromObject(payload?.itemList || [], "#" + tag)
+    .map((item) => ({ ...item, discoverySource: "TikTok public hashtag JSON API" }));
+  if (!videos.length && Array.isArray(payload?.itemList) && payload.itemList.length) {
+    throw new Error("TikTok returned hashtag cards, but their video records could not be normalized.");
+  }
+  return videos;
+}
+
 async function searchTikTokHashtagPage(tag) {
   const cleanTag = String(tag || "").replace(/^#/, "").trim().toLowerCase();
   if (!/^[a-z0-9_]{2,64}$/.test(cleanTag)) return [];
+  let apiError = "";
+  try {
+    const videos = await fetchTikTokHashtagJson(cleanTag);
+    if (videos.length) return videos;
+  } catch (error) {
+    apiError = error instanceof Error ? error.message : String(error);
+  }
+
   const url = "https://www.tiktok.com/tag/" + encodeURIComponent(cleanTag);
-  const response = await fetch(url, {
-    headers: { ...BROWSER_HEADERS, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", Referer: "https://www.tiktok.com/", "Upgrade-Insecure-Requests": "1", "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "same-origin" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error("TikTok hashtag page #" + cleanTag + " HTTP " + response.status);
-  const html = await response.text();
-  return collectTikTokVideosFromHtml(html, "#" + cleanTag).map((item) => ({
-    ...item,
-    title: item.title || "#" + cleanTag,
-    description: item.description || "Ditemukan dari halaman hashtag publik #" + cleanTag,
-    discoverySource: "TikTok public hashtag page",
-  }));
+  try {
+    const response = await fetch(url, {
+      headers: { ...BROWSER_HEADERS, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", Referer: "https://www.tiktok.com/", "Upgrade-Insecure-Requests": "1", "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Site": "same-origin" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error("TikTok hashtag HTML HTTP " + response.status);
+    const html = await response.text();
+    const videos = collectTikTokVideosFromHtml(html, "#" + cleanTag).map((item) => ({
+      ...item,
+      title: item.title || "#" + cleanTag,
+      description: item.description || "Ditemukan dari halaman hashtag publik #" + cleanTag,
+      discoverySource: "TikTok public hashtag page",
+    }));
+    if (videos.length) return videos;
+    throw new Error("HTML halaman hashtag tidak memuat kartu video pada respons awal.");
+  } catch (error) {
+    const htmlError = error instanceof Error ? error.message : String(error);
+    throw new Error([apiError, htmlError].filter(Boolean).join(" | ") || "TikTok public hashtag source returned no cards.");
+  }
 }
 
 async function searchTikTokHashtagPages(tags) {
