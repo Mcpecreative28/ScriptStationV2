@@ -106,6 +106,17 @@ function buildDiscoveryQueries(song, platform) {
   return [...new Set(variants)].filter((value) => value.length >= 3).slice(0, 6);
 }
 
+function buildHashtagDiscoveryQueries(platform) {
+  if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
+  const domains = PLATFORM_HOSTS[platform].map((domain) => "site:" + domain).join(" OR ");
+  const groups = [];
+  for (let index = 0; index < PRESET_HASHTAGS.length; index += 17) {
+    const tags = PRESET_HASHTAGS.slice(index, index + 17).map((tag) => '"' + tag + '"');
+    groups.push("(" + domains + ") (" + tags.join(" OR ") + ")");
+  }
+  return groups;
+}
+
 function scoreCandidateRelevance(candidate, song, platform) {
   const text = [candidate?.title, candidate?.description, candidate?.author].filter(Boolean).join(" ").toLowerCase();
   const { words } = normalizeSearchTerms(song);
@@ -367,10 +378,10 @@ async function fetchJinaSearch(query, platform, engine) {
   if (!body.trim() || /\b(captcha|unusual traffic|access denied|verify you are human)\b/i.test(body.slice(0, 3000))) throw new Error(engine + " via Jina returned a blocked/empty page");
   return parseJinaSearchText(body, platform, engine);
 }
-async function searchBingCandidates(song, platform) {
+async function searchBingCandidates(song, platform, queryOverride) {
   const discoveryQueries = buildDiscoveryQueries(song, platform);
-  const query = discoveryQueries[0] || buildPlatformQueries(song, platform)[0];
-  const alternate = discoveryQueries[2] || discoveryQueries[1] || query;
+  const query = queryOverride || discoveryQueries[0] || buildPlatformQueries(song, platform)[0];
+  const alternate = queryOverride ? queryOverride + ' "Alight Motion"' : (discoveryQueries[2] || discoveryQueries[1] || query);
   const results = await Promise.allSettled([fetchJinaSearch(query, platform, "Google"), fetchJinaSearch(alternate, platform, "Bing")]);
   const found = results.flatMap((entry) => entry.status === "fulfilled" ? entry.value : []);
   const errors = results.filter((entry) => entry.status === "rejected").map((entry) => entry.reason?.message || "Search provider failed");
@@ -399,14 +410,18 @@ async function searchRemoteScraperCandidates(song, platform) {
     return { items: [], error: error instanceof Error ? error.message : String(error) };
   }
 }
-async function discoverPlatformCandidates(song, platform) {
+async function discoverPlatformCandidates(song, platform, round = 0) {
+  if (!PLATFORM_HOSTS[platform]) throw new Error("Platform tidak didukung.");
   const directEnabled = ["youtube", "tiktok", "bluesky"].includes(platform);
-  const queries = buildDiscoveryQueries(song, platform).slice(0, 4);
+  const queries = round === 0
+    ? buildDiscoveryQueries(song, platform).slice(0, 4)
+    : [buildHashtagDiscoveryQueries(platform)[round - 1] || ""].filter(Boolean);
+  if (!queries.length) return [];
   const directSearch = platform === "youtube" ? searchYouTubeVideos : platform === "tiktok" ? searchTikTokVideos : platform === "bluesky" ? searchBlueskyPosts : null;
   const [direct, indexed, remote] = await Promise.all([
     Promise.allSettled(directEnabled && directSearch ? queries.map((query) => directSearch(query)) : []),
-    searchBingCandidates(song, platform).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
-    searchRemoteScraperCandidates(song, platform),
+    searchBingCandidates(song, platform, round > 0 ? queries[0] : undefined).then((value) => ({ status: "fulfilled", value }), (reason) => ({ status: "rejected", reason })),
+    round === 0 ? searchRemoteScraperCandidates(song, platform) : Promise.resolve({ items: [], error: "" }),
   ]);
   const results = [...remote.items, ...direct.flatMap((item) => item.status === "fulfilled" ? item.value : []), ...(indexed.status === "fulfilled" ? indexed.value : [])];
   const providerErrors = [...new Set([
