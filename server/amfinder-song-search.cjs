@@ -274,7 +274,7 @@ function collectTikTokVideosFromHtml(html, query) {
     if (start < 0 || end <= start) continue;
     try { output.push(...collectTikTokVideosFromObject(JSON.parse(script.slice(start + 1, end)), query)); } catch {}
   }
-  const anchorPattern = /href=["']\/@([a-zA-Z0-9._-]+)\/video\/(\d{10,25})[^"']*["']/gi;
+  const anchorPattern = /href=["'](?:https?:\/\/(?:www\.)?tiktok\.com)?\/@([a-zA-Z0-9._-]+)\/video\/(\d{10,25})[^"']*["']/gi;
   for (const match of String(html || "").matchAll(anchorPattern)) {
     const id = match[2];
     if (seen.has(id) || output.some((item) => item.url.endsWith("/" + id))) continue;
