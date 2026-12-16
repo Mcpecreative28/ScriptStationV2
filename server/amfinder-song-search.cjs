@@ -490,7 +490,7 @@ function normalizeMastodonStatuses(payload, tag) {
   return statuses.flatMap((status) => {
     const url = String(status.url || status.uri || "");
     if (!url || !isPlatformUrl(url, "mastodon")) return [];
-    const text = decodeSearchHtml(String(status.content || "").replace(/<br\\s*\\/?>(?=.)/gi, " ")).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+    const text = decodeSearchHtml(String(status.content || "").replace(/<br\s*\/?>/gi, " ")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const author = status.account?.acct || status.account?.username || "";
     return [{
       title: text.slice(0, 240) || "#" + tag,
@@ -550,7 +550,9 @@ function parseSearchHtml(html, platform, engine) {
     let href = attr("href");
     if (!href) continue;
     try {
-      const parsed = new URL(href, engine === "duckduckgo" ? "https://duckduckgo.com" : engine === "yahoo" ? "https://search.yahoo.com" : "https://www.google.com");
+      const normalizedEngine = engine.toLowerCase();
+      const base = normalizedEngine === "duckduckgo" ? "https://duckduckgo.com" : normalizedEngine === "yahoo" ? "https://search.yahoo.com" : normalizedEngine === "brave" ? "https://search.brave.com" : "https://www.google.com";
+      const parsed = new URL(href, base);
       if (parsed.searchParams.has("uddg")) href = parsed.searchParams.get("uddg") || "";
       else if (parsed.pathname === "/url") href = parsed.searchParams.get("q") || parsed.searchParams.get("url") || "";
       else if (parsed.hostname.endsWith("search.yahoo.com") && parsed.searchParams.has("u")) href = parsed.searchParams.get("u") || "";
