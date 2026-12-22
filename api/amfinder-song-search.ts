@@ -2,7 +2,7 @@ export const maxDuration = 60;
 export const config = { maxDuration: 60 };
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { findAmPresets } = require('../server/amfinder-preset-scraper.cjs') as {
+const { findAmPresets } = require('../server/amfinder-engine.cjs') as {
   findAmPresets: (url: string) => Promise<{ status: boolean; result?: Record<string, any>; error?: string }>;
 };
 const {
@@ -50,7 +50,8 @@ export default async function handler(req: any, res: any) {
       if (round < 0 || round > roundCount) {
         return res.status(400).json({ success: false, error: 'Tahap pencarian tidak valid.' });
       }
-      const items = await discoverPlatformCandidates(song, platform, round);
+      // Ronde > 0 mencari hashtag generik tanpa judul lagu: dilewati agar cepat dan relevan.
+      const items = round === 0 ? await discoverPlatformCandidates(song, platform, 0) : [];
       return res.status(200).json({
         success: true,
         stage: 'discover',
